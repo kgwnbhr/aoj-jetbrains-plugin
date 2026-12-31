@@ -1,11 +1,12 @@
 package com.github.kgwnbhr.aoj.api
 
+import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.components.Service
 import java.util.concurrent.CopyOnWriteArrayList
 
 @Service(Service.Level.APP)
-class AojApiService {
+class AojApiService : Disposable {
     @Volatile
     var client: AojApiClient = AojApiClient()
 
@@ -21,6 +22,11 @@ class AojApiService {
 
     fun notifyAuthChanged(user: AojUser?) {
         authListeners.forEach { it(user) }
+    }
+
+    override fun dispose() {
+        authListeners.clear()
+        runCatching { client.close() }
     }
 
     companion object {

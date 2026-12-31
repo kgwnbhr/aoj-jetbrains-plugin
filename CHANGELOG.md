@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-beta.5] - 2026-12-31
+
+### Improved
+- Implemented `AutoCloseable` on `AojApiClient` and `Disposable` on `AojApiService` to cleanly close the internal Java `HttpClient` threads, clear caches/cookies, and release auth listeners on plugin unload or IDE shutdown.
+
 ## [0.1.0-beta.4] - 2026-12-31
 
 ### Fixed

@@ -35,7 +35,7 @@ class AojApiClient(
     private val cacheTtlMs: Long = DEFAULT_CACHE_TTL_MS,
     private val sleepFn: (Long) -> Unit = { Thread.sleep(it) },
     private val nowFn: () -> Long = { System.currentTimeMillis() },
-) {
+) : AutoCloseable {
     private val gson = Gson()
     private val cookieManager = CookieManager().apply {
         setCookiePolicy(CookiePolicy.ACCEPT_ALL)
@@ -59,6 +59,13 @@ class AojApiClient(
 
     fun clearCache() {
         cache.clear()
+    }
+
+    override fun close() {
+        cache.clear()
+        cookieManager.cookieStore.removeAll()
+        currentUser = null
+        runCatching { httpClient.close() }
     }
 
     fun invalidateProblemCache() {

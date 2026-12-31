@@ -183,6 +183,7 @@ class AojApiClientTest {
 
     @After
     fun tearDown() {
+        client.close()
         server.stop(0)
     }
 
