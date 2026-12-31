@@ -1,8 +1,12 @@
 package com.github.kgwnbhr.aoj
 
 import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
+import com.github.kgwnbhr.aoj.api.AojProblemRef
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
+import com.github.kgwnbhr.aoj.ui.ProblemSequenceNavigator
+import com.github.kgwnbhr.aoj.ui.StatusFilter
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class AojPluginSmokeTest {
@@ -57,5 +61,31 @@ class AojPluginSmokeTest {
         migrated.loadState(legacySource)
         assertEquals(17, migrated.effectiveProblemFontSize())
         assertEquals(17, migrated.effectiveUiFontSize())
+    }
+
+    @Test
+    fun navigatesAcrossProblemsAndRespectsStatusFilter() {
+        val seq = listOf(
+            AojProblemRef(problemId = "ITP1_1_A", title = "A", isSolved = true),
+            AojProblemRef(problemId = "ITP1_1_B", title = "B", isSolved = false),
+            AojProblemRef(problemId = "ITP1_1_C", title = "C", isSolved = true),
+            AojProblemRef(problemId = "ITP1_1_D", title = "D", isSolved = false),
+            AojProblemRef(problemId = "ITP1_2_A", title = "2A", isSolved = false),
+        )
+
+        // ALL filter walks seamlessly across topic boundary (ITP1_1_D -> ITP1_2_A)
+        val atDAll = ProblemSequenceNavigator.neighbors(seq, "ITP1_1_D", StatusFilter.ALL)
+        assertEquals("ITP1_1_C", atDAll.previous?.problemId)
+        assertEquals("ITP1_2_A", atDAll.next?.problemId)
+
+        // First / last bounds
+        assertNull(ProblemSequenceNavigator.neighbors(seq, "ITP1_1_A", StatusFilter.ALL).previous)
+        assertNull(ProblemSequenceNavigator.neighbors(seq, "ITP1_2_A", StatusFilter.ALL).next)
+
+        // UNSOLVED filter skips already-solved C even if current B just became solved
+        val seqAfterAc = seq.map { if (it.problemId == "ITP1_1_B") it.copy(isSolved = true) else it }
+        val atBAfterAc = ProblemSequenceNavigator.neighbors(seqAfterAc, "ITP1_1_B", StatusFilter.UNSOLVED)
+        assertNull(atBAfterAc.previous)
+        assertEquals("ITP1_1_D", atBAfterAc.next?.problemId)
     }
 }

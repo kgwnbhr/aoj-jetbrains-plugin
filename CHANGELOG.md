@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.1] - 2027-01-01
+
+### Added
+- **Previous / Next problem navigation (`←` / `→`)**:
+  - Added compact `←` / `→` navigation buttons to the Tool Window header so you can move directly to the previous or next problem from any tab (`Problem`, `Test`, `Submit`, `Solutions`) without returning to the `Browse` tab.
+  - Seamlessly walks across topic boundaries within Courses (e.g. `ITP1_1_D` → `ITP1_2_A`) as well as Challenges, Arena, Search, and Volume lists, while respecting the active `All` / `Unsolved` / `Solved` filter even right after getting `AC`.
+  - Hover tooltips preview the previous/next problem ID and title.
+
 ## [0.1.0] - 2027-01-01
 
 Initial release of **AOJ Companion** (unofficial Aizu Online Judge plugin for JetBrains IDEs).

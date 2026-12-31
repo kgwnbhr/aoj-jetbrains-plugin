@@ -20,6 +20,7 @@ import com.intellij.ui.components.JBPanel
 import com.intellij.ui.components.JBTabbedPane
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
+import java.awt.Dimension
 import java.awt.FlowLayout
 import javax.swing.JButton
 import javax.swing.JPanel
@@ -32,6 +33,14 @@ class AojMainPanel(
     private var selectedProblem: AojProblemRef? = null
     private var currentLang: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
 
+    private val prevProblemButton = JButton("←").apply {
+        isEnabled = false
+        margin = JBUI.insets(2, 6)
+    }
+    private val nextProblemButton = JButton("→").apply {
+        isEnabled = false
+        margin = JBUI.insets(2, 6)
+    }
     private val activeProblemLabel = JBLabel()
     private val openCodeButton = JButton().apply { isEnabled = false }
     private val settingsButton = JButton()
@@ -49,6 +58,7 @@ class AojMainPanel(
             browserPanel.refreshAfterAuthOrAc()
             submissionPanel.refreshHistory()
             solutionsPanel.onStateChanged()
+            updateNavigationButtons()
         }
     }
 
@@ -63,6 +73,7 @@ class AojMainPanel(
             submissionPanel.syncDefaultLanguage()
             browserPanel.refreshAfterAuthOrAc()
             solutionsPanel.onStateChanged()
+            updateNavigationButtons()
         }
     }
 
@@ -80,8 +91,10 @@ class AojMainPanel(
         submissionPanel = SubmissionPanel(
             project = project,
             onAccepted = {
+                selectedProblem?.problemId?.let { browserPanel.markProblemSolvedInNavigation(it) }
                 browserPanel.refreshAfterAuthOrAc()
                 solutionsPanel.onStateChanged()
+                updateNavigationButtons()
             },
             onRequireLogin = { showLoginDialog() },
         )
@@ -95,10 +108,16 @@ class AojMainPanel(
                 selectProblem(prob, switchToViewer = true)
                 createOrOpenCode(prob)
             },
+            onNavigationContextChanged = { updateNavigationButtons() },
         )
 
         val header = JPanel(BorderLayout(6, 0)).apply {
             border = JBUI.Borders.empty(6, 8, 4, 8)
+            val navButtons = JPanel(FlowLayout(FlowLayout.LEFT, 2, 0)).apply {
+                add(prevProblemButton)
+                add(nextProblemButton)
+            }
+            add(navButtons, BorderLayout.WEST)
             add(activeProblemLabel, BorderLayout.CENTER)
             val rightButtons = JPanel(FlowLayout(FlowLayout.RIGHT, 4, 0)).apply {
                 add(openCodeButton)
@@ -120,6 +139,9 @@ class AojMainPanel(
                 solutionsPanel.onTabDeactivated()
             }
         }
+
+        prevProblemButton.addActionListener { navigateRelative(forward = false) }
+        nextProblemButton.addActionListener { navigateRelative(forward = true) }
 
         settingsButton.addActionListener {
             ShowSettingsUtil.getInstance().showSettingsDialog(project, AojSettingsConfigurable::class.java)
@@ -166,6 +188,7 @@ class AojMainPanel(
         testRunnerPanel.applyLocale(lang)
         submissionPanel.applyLocale(lang)
         solutionsPanel.applyLocale(lang)
+        updateNavigationButtons()
 
         revalidate()
         repaint()
@@ -176,6 +199,10 @@ class AojMainPanel(
         val uiClamped = uiFontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
         val uiF = uiClamped.toFloat()
 
+        prevProblemButton.font = prevProblemButton.font?.deriveFont(uiF)
+        nextProblemButton.font = nextProblemButton.font?.deriveFont(uiF)
+        updateNavButtonSize(prevProblemButton)
+        updateNavButtonSize(nextProblemButton)
         activeProblemLabel.font = activeProblemLabel.font?.deriveFont(uiF)
         openCodeButton.font = openCodeButton.font?.deriveFont(uiF)
         settingsButton.font = settingsButton.font?.deriveFont(uiF)
@@ -209,9 +236,43 @@ class AojMainPanel(
         testRunnerPanel.setProblem(problem)
         submissionPanel.setProblem(problem)
         solutionsPanel.setProblem(problem)
+        updateNavigationButtons()
 
         if (switchToViewer) {
             tabs.selectedComponent = viewerPanel
+        }
+    }
+
+    private fun navigateRelative(forward: Boolean) {
+        val neighbors = browserPanel.getNavigationNeighbors(selectedProblem)
+        val target = (if (forward) neighbors.next else neighbors.previous) ?: return
+        browserPanel.selectProblemInTreeIfVisible(target)
+        selectProblem(target, switchToViewer = true)
+    }
+
+    private fun updateNavButtonSize(btn: JButton) {
+        btn.preferredSize = null
+        val pref = btn.preferredSize
+        val textW = btn.getFontMetrics(btn.font).stringWidth(btn.text)
+        val w = (textW + JBUI.scale(18)).coerceAtLeast(JBUI.scale(30))
+        btn.preferredSize = Dimension(w, pref.height)
+    }
+
+    private fun updateNavigationButtons() {
+        val neighbors = browserPanel.getNavigationNeighbors(selectedProblem)
+        val prev = neighbors.previous
+        val next = neighbors.next
+        prevProblemButton.isEnabled = prev != null
+        nextProblemButton.isEnabled = next != null
+        prevProblemButton.toolTipText = if (prev != null) {
+            AojBundle.t(currentLang, "main.nav.prev", prev.effectiveProblemId, prev.title)
+        } else {
+            AojBundle.t(currentLang, "main.nav.prevNone")
+        }
+        nextProblemButton.toolTipText = if (next != null) {
+            AojBundle.t(currentLang, "main.nav.next", next.effectiveProblemId, next.title)
+        } else {
+            AojBundle.t(currentLang, "main.nav.nextNone")
         }
     }
 

@@ -10,6 +10,7 @@ import com.github.kgwnbhr.aoj.api.AojCourseTopic
 import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojProblemRef
 import com.github.kgwnbhr.aoj.api.AojProblemSummary
+import com.github.kgwnbhr.aoj.api.AojTopicProblem
 import com.github.kgwnbhr.aoj.auth.AojAuthService
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
 import com.intellij.openapi.application.ApplicationManager
@@ -35,6 +36,33 @@ import javax.swing.event.TreeExpansionEvent
 import javax.swing.event.TreeWillExpandListener
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
+import javax.swing.tree.TreePath
+
+data class ProblemNavNeighbors(
+    val previous: AojProblemRef? = null,
+    val next: AojProblemRef? = null,
+)
+
+internal object ProblemSequenceNavigator {
+    fun neighbors(
+        sequence: List<AojProblemRef>,
+        currentId: String,
+        filter: StatusFilter = StatusFilter.ALL,
+    ): ProblemNavNeighbors {
+        val idx = sequence.indexOfFirst { it.effectiveProblemId == currentId }
+        if (idx < 0) return ProblemNavNeighbors()
+
+        fun matches(ref: AojProblemRef): Boolean = when (filter) {
+            StatusFilter.ALL -> true
+            StatusFilter.UNSOLVED -> !ref.isSolved
+            StatusFilter.SOLVED -> ref.isSolved
+        }
+
+        val prev = (idx - 1 downTo 0).firstOrNull { matches(sequence[it]) }?.let { sequence[it] }
+        val next = (idx + 1 until sequence.size).firstOrNull { matches(sequence[it]) }?.let { sequence[it] }
+        return ProblemNavNeighbors(previous = prev, next = next)
+    }
+}
 
 enum class BrowserMode(private val key: String) {
     COURSES("browser.mode.courses"),
@@ -68,6 +96,7 @@ enum class ArenaStateFilter(val apiState: String?, private val key: String) {
 class ProblemBrowserPanel(
     private val onProblemSelected: (AojProblemRef) -> Unit,
     private val onProblemActivated: (AojProblemRef) -> Unit,
+    private val onNavigationContextChanged: () -> Unit = {},
 ) : JBPanel<ProblemBrowserPanel>(BorderLayout()) {
     private val api get() = AojApiService.getInstance().client
     private var displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
@@ -95,6 +124,10 @@ class ProblemBrowserPanel(
     private val tree = Tree(treeModel)
 
     private val courseProblemCache = mutableMapOf<String, Map<String, AojProblemSummary>>()
+    private val topicProblemTitles = mutableMapOf<String, AojTopicProblem>()
+    private var activeNavCourseId: String? = null
+    private var activeNavSequence: List<AojProblemRef> = emptyList()
+    private var suppressTreeSelection: Boolean = false
 
     sealed class NodeData {
         data class Message(val text: String) : NodeData()
@@ -199,9 +232,11 @@ class ProblemBrowserPanel(
         })
 
         tree.addTreeSelectionListener {
+            if (suppressTreeSelection) return@addTreeSelectionListener
             val node = tree.lastSelectedPathComponent as? DefaultMutableTreeNode
             val data = node?.userObject
             if (data is NodeData.ProblemNode) {
+                captureNavigationSequenceForNode(node)
                 onProblemSelected(data.ref)
             }
         }
@@ -213,6 +248,7 @@ class ProblemBrowserPanel(
                     val node = path.lastPathComponent as? DefaultMutableTreeNode ?: return
                     val data = node.userObject
                     if (data is NodeData.ProblemNode) {
+                        captureNavigationSequenceForNode(node)
                         onProblemActivated(data.ref)
                     }
                 }
@@ -225,6 +261,7 @@ class ProblemBrowserPanel(
         }
         statusFilterCombo.addActionListener {
             loadCurrentMode(forceRefresh = false)
+            onNavigationContextChanged()
         }
         refreshButton.addActionListener {
             api.invalidateProblemCache()
@@ -316,6 +353,113 @@ class ProblemBrowserPanel(
         api.invalidateProblemCache()
         courseProblemCache.clear()
         loadCurrentMode(forceRefresh = true)
+    }
+
+    fun markProblemSolvedInNavigation(problemId: String) {
+        if (problemId.isBlank()) return
+        activeNavSequence = activeNavSequence.map { ref ->
+            if (ref.problemId == problemId) ref.copy(isSolved = true) else ref
+        }
+    }
+
+    fun getNavigationNeighbors(current: AojProblemRef?): ProblemNavNeighbors {
+        if (current == null) return ProblemNavNeighbors()
+        val filter = statusFilterCombo.selectedItem as? StatusFilter ?: StatusFilter.ALL
+        val localizedSequence = activeNavSequence.map { ref ->
+            val localizedTitle = topicProblemTitles[ref.problemId]?.localizedName(displayLanguage)
+            if (!localizedTitle.isNullOrBlank() && localizedTitle != ref.title) {
+                ref.copy(title = localizedTitle)
+            } else {
+                ref
+            }
+        }
+        return ProblemSequenceNavigator.neighbors(localizedSequence, current.effectiveProblemId, filter)
+    }
+
+    fun selectProblemInTreeIfVisible(target: AojProblemRef) {
+        val found = findProblemNode(rootNode, target.effectiveProblemId) ?: return
+        suppressTreeSelection = true
+        try {
+            val path = TreePath(found.path)
+            tree.selectionPath = path
+            tree.scrollPathToVisible(path)
+        } finally {
+            suppressTreeSelection = false
+        }
+    }
+
+    private fun captureNavigationSequenceForNode(node: DefaultMutableTreeNode) {
+        var ancestor = node.parent as? DefaultMutableTreeNode
+        var courseNode: NodeData.CourseNode? = null
+        var scopeRoot: DefaultMutableTreeNode = rootNode
+
+        while (ancestor != null) {
+            when (val uo = ancestor.userObject) {
+                is NodeData.CourseNode -> {
+                    courseNode = uo
+                    scopeRoot = ancestor
+                    break
+                }
+                is NodeData.MiddleClNode, is NodeData.ArenaNode -> {
+                    scopeRoot = ancestor
+                    break
+                }
+            }
+            ancestor = ancestor.parent as? DefaultMutableTreeNode
+        }
+
+        if (courseNode != null) {
+            val courseId = courseNode.course.courseId
+            activeNavCourseId = courseId
+            val orderedMeta = courseProblemCache[courseId]?.values?.toList().orEmpty()
+            activeNavSequence = if (orderedMeta.isNotEmpty()) {
+                orderedMeta.map { p ->
+                    val localizedTitle = topicProblemTitles[p.id]?.localizedName(displayLanguage) ?: p.name
+                    AojProblemRef(
+                        problemId = p.id,
+                        title = localizedTitle,
+                        categoryGroup = courseId,
+                        timeLimitSec = p.problemTimeLimit,
+                        memoryLimitKb = p.problemMemoryLimit,
+                        isSolved = p.isSolved,
+                    )
+                }
+            } else {
+                collectProblemRefs(scopeRoot)
+            }
+        } else {
+            activeNavCourseId = null
+            activeNavSequence = collectProblemRefs(scopeRoot)
+        }
+    }
+
+    private fun collectProblemRefs(root: DefaultMutableTreeNode): List<AojProblemRef> {
+        val result = mutableListOf<AojProblemRef>()
+        fun walk(n: DefaultMutableTreeNode) {
+            val uo = n.userObject
+            if (uo is NodeData.ProblemNode) {
+                result.add(uo.ref)
+            }
+            for (i in 0 until n.childCount) {
+                val child = n.getChildAt(i) as? DefaultMutableTreeNode ?: continue
+                walk(child)
+            }
+        }
+        walk(root)
+        return result
+    }
+
+    private fun findProblemNode(root: DefaultMutableTreeNode, effectiveProblemId: String): DefaultMutableTreeNode? {
+        val uo = root.userObject
+        if (uo is NodeData.ProblemNode && uo.ref.effectiveProblemId == effectiveProblemId) {
+            return root
+        }
+        for (i in 0 until root.childCount) {
+            val child = root.getChildAt(i) as? DefaultMutableTreeNode ?: continue
+            val hit = findProblemNode(child, effectiveProblemId)
+            if (hit != null) return hit
+        }
+        return null
     }
 
     private fun fetchLanguageSolvedIds(forceRefresh: Boolean = false): Pair<String?, Set<String>?> {
@@ -633,6 +777,7 @@ class ProblemBrowserPanel(
                         node.removeAllChildren()
                         var added = 0
                         for (tp in problems) {
+                            topicProblemTitles[tp.problemId] = tp
                             val meta = metaMap[tp.problemId]
                             val isSolved = isSolvedForDisplay(tp.problemId, meta?.isSolved ?: false, langSolvedIds)
                             if (!matchesStatusFilter(isSolved)) continue
