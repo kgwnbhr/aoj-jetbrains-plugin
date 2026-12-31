@@ -73,7 +73,13 @@ class ProblemViewerPanel(
         val prob = currentProblem
         val desc = lastLoadedDescription
         if (prob != null && desc != null) {
-            val htmlDoc = ProblemHtmlRenderer.render(prob, desc.html, !JBColor.isBright(), currentFontSize)
+            val htmlDoc = ProblemHtmlRenderer.render(
+                problem = prob,
+                rawHtml = desc.html,
+                darkTheme = !JBColor.isBright(),
+                fontSize = currentFontSize,
+                useKaTeX = jcefView != null,
+            )
             setHtml(htmlDoc)
         } else {
             lastPlaceholderMessage?.let { renderPlaceholder(it) }
@@ -106,7 +112,13 @@ class ProblemViewerPanel(
                     if (currentProblem?.effectiveProblemId == problem.effectiveProblemId) {
                         lastLoadedDescription = desc
                         lastPlaceholderMessage = null
-                        val htmlDoc = ProblemHtmlRenderer.render(problem, desc.html, !JBColor.isBright(), currentFontSize)
+                        val htmlDoc = ProblemHtmlRenderer.render(
+                            problem = problem,
+                            rawHtml = desc.html,
+                            darkTheme = !JBColor.isBright(),
+                            fontSize = currentFontSize,
+                            useKaTeX = jcefView != null,
+                        )
                         setHtml(htmlDoc)
                         onDescriptionLoaded(problem, desc)
                     }

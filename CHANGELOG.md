@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-beta.13] - 2026-12-31
+
+### Added
+- **LaTeX math rendering in Problem Statements**:
+  - Bundled offline **KaTeX 0.19.6** (MIT License, with WOFF2 fonts inlined) for JCEF rendering, supporting `$...$`, `$$...$$`, `\(...\)`, `\[...\]`, `align`/`aligned`/`equation`/`gather`, legacy `eqnarray`, math inside `<pre>` blocks (e.g. `ITP2_1_A`), and safe escaping of bare `<` inside formulas (e.g. `$0 \leq S < 86400$`).
+  - Added optional `intellij.platform.ui.jcef` module dependency alongside `com.intellij.modules.jcef` to ensure JCEF activates reliably on IntelliJ Platform / GoLand 2026.2+.
+  - Added a lightweight Kotlin HTML math fallback (`LatexHtmlFallback`) so formulas still display readably even when JCEF is unavailable or disabled.
+
 ## [0.1.0-beta.12] - 2026-12-31
 
 ### Fixed

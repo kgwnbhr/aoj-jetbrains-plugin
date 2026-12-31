@@ -274,7 +274,7 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
                 """
                 {
                   "language": "ja",
-                  "html": "<h1>Demo Statement Preview</h1><p>※スクリーンショット用のサンプル問題文プレビューです。実際の利用時は AOJ 公式 API から選択した問題の問題文をオンデマンドで取得・表示します。</p><h2>Input</h2><p>標準入力から整数 <i>x</i> が 1 つ与えられます。</p><h2>Output</h2><p>計算結果 <i>x</i><sup>3</sup> を 1 行で出力してください。</p><h2>Constraints</h2><ul><li>1 &le; <i>x</i> &le; 100</li></ul><h2>Sample Input 1</h2><pre>2\n</pre><h2>Sample Output 1</h2><pre>8\n</pre><h2>Sample Input 2</h2><pre>3\n</pre><h2>Sample Output 2</h2><pre>27\n</pre>"
+                  "html": "<h1>Demo Statement Preview</h1><p>※スクリーンショット用のサンプル問題文プレビューです。実際の利用時は AOJ 公式 API から選択した問題の問題文をオンデマンドで取得・表示します。</p><h2>Input</h2><p>標準入力から整数 ${'$'}x${'$'} が 1 つ与えられます。</p><h2>Output</h2><p>計算結果 ${'$'}x^3${'$'} を 1 行で出力してください。</p><h2>Constraints</h2><ul><li>${'$'}1 \\leq x \\leq 100${'$'}</li></ul><h2>Sample Input 1</h2><pre>2\n</pre><h2>Sample Output 1</h2><pre>8\n</pre><h2>Sample Input 2</h2><pre>3\n</pre><h2>Sample Output 2</h2><pre>27\n</pre>"
                 }
                 """.trimIndent(),
             )
