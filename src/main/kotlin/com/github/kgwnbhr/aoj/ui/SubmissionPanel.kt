@@ -416,21 +416,6 @@ class SubmissionPanel(
             targetProblemId!!
         }
 
-        if (AojSettingsState.getInstance().confirmBeforeSubmit) {
-            val answer = Messages.showYesNoDialog(
-                project,
-                AojBundle.t(currentLang, "submit.confirm.message", activeFile.path.fileName.toString(), targetDisplay, submitLang),
-                AojBundle.t(currentLang, "submit.confirm.title"),
-                AojBundle.t(currentLang, "submit.confirm.ok"),
-                AojBundle.t(currentLang, "submit.confirm.cancel"),
-                Messages.getQuestionIcon(),
-            )
-            if (answer != Messages.YES) {
-                submitting.set(false)
-                return
-            }
-        }
-
         hasSubmittedOnce = true
         submitButton.isEnabled = false
         clearCaseTableAndEditors()

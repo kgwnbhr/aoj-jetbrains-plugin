@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-beta.11] - 2026-12-31
+
+### Improved
+- Removed the pre-submission confirmation dialog (and its corresponding checkbox in Settings) so clicking **Submit to AOJ** (`AOJ に提出`) submits immediately while keeping duplicate-submission protection active.
+
 ## [0.1.0-beta.10] - 2026-12-31
 
 ### Added

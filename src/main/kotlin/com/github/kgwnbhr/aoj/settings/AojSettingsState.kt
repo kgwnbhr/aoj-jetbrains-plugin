@@ -35,7 +35,6 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
     var customTemplate: String = ""
     var ignoreTrailingWhitespace: Boolean = true
     var floatTolerance: String = ""
-    var confirmBeforeSubmit: Boolean = true
     var trackAcByCurrentLanguageOnly: Boolean = true
     var savedUsername: String = ""
     var extraPathEntries: String = ""

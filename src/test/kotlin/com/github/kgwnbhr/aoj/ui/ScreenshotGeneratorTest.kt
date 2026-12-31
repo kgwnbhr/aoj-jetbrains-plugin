@@ -66,7 +66,6 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
 
         val settings = AojSettingsState.getInstance()
         settings.displayLanguageCode = AojDisplayLanguage.JAPANESE.code
-        settings.confirmBeforeSubmit = false
 
         val disposable = Disposer.newDisposable("aoj-screenshot")
         try {
