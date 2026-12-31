@@ -11,7 +11,8 @@
             <li>Generate Go (and C++, Python, Rust, Java) solution templates and run sample/custom test cases locally with built-in Diff view.</li>
             <li>Submit solutions via HTTPS session authentication (stored securely in IDE PasswordSafe) and monitor judge verdicts in real time.</li>
         </ul>
-        <p><em>Disclaimer: This is an unofficial, free, non-commercial learning tool and is not affiliated with the University of Aizu or Aizu Online Judge.</em></p>
+        <p><em>Disclaimer: This is an unofficial, free, non-commercial learning tool and is not affiliated with the University of Aizu or Aizu Online Judge. Provided "AS IS" without warranty of any kind; use at your own risk.</em></p>
+        <p><em>Development Note: This plugin was built with substantial contributions from generative AI across design, implementation, testing, and documentation.</em></p>
     ]]></description>
 
     <!-- Core platform dependency only so the plugin works across all JetBrains IDEs -->
