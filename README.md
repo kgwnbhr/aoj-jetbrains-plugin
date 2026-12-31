@@ -1,6 +1,8 @@
 # AOJ for JetBrains (`aoj-jetbrains-plugin`)
 
-[Aizu Online Judge (AOJ)](https://onlinejudge.u-aizu.ac.jp/) の既存コース学習およびプログラミングコンテスト参加を、GoLand をはじめとする JetBrains IDE 上で完結させるための IntelliJ Platform プラグインです。
+[Aizu Online Judge (AOJ)](https://onlinejudge.u-aizu.ac.jp/) の既存コース学習およびプログラミングコンテスト参加を、GoLand をはじめとする JetBrains IDE 上で完結させるための**非公式** IntelliJ Platform プラグインです。
+
+> **免責・利用方針**: 本プラグインは会津大学および Aizu Online Judge とは無関係の非公式サードパーティ製ツール（無料・非商用・学習支援目的）です。問題文・画像・テストケース等のコンテンツは本リポジトリおよびプラグインバイナリに一切同梱せず、ユーザー操作に応じて AOJ 公式 API からオンデマンドで取得します。
 
 ## 設計方針
 

@@ -9,15 +9,20 @@ JetBrains IDE（GoLand を主対象としつつ IntelliJ Platform 共通）上�
 1. **IDE 非依存コア**: `plugin.xml` の必須依存は `com.intellij.modules.platform` のみに留める。言語固有の IDE API には直接依存せず、外部コマンド（`go run` / `go build` 等）および設定可能な言語プロファイルを通じて実行・テストを行う。
 2. **Go 言語ファースト**: デフォルト言語プロファイルを `Go` とし、AOJ の提出言語名 `"Go"`・標準的な競技プログラミング用 `main.go` テンプレート（`bufio.NewReader` / `bufio.NewWriter` 等）を標準装備する。
 3. **非同期・ノンブロッキング UI**: ネットワーク通信・ローカル実行・ジャッジポーリングはすべてバックグラウンドスレッド（Kotlin Coroutines / IntelliJ `Backgroundable`）で実行し、IDE の EDT をブロックしない。
-4. **セキュアな認証情報管理**: AOJ のログイン資格情報（ID / パスワード）は `com.intellij.credentialStore.PasswordSafe` に保存し、プロジェクト設定ファイルに平文保存しない。
+4. **セキュアな認証情報管理**: AOJ のログイン資格情報（ID / パスワード）は `com.intellij.credentialStore.PasswordSafe` に保存し、プロジェクト設定ファイルに平文保存・ログ出力しない。
+5. **AOJ 利用規約・AOJ Developers ガイドラインの遵守**:
+   - **無料・非商用**: 登録コードの商用利用禁止規約に従い、教育・学習支援目的の非商用プラグインとする。
+   - **サーバー負荷配慮**: API 呼び出しは同時実行数を制限（最大 2 並列）し、コース・問題一覧・問題文はローカルキャッシュを活用する。全問題のテストケース一括プリフェッチは行わない。
+   - **提出制御**: 提出は必ずユーザーの明示的な操作をトリガーにし、二重送信防止ガードと段階的ポーリング（上限回数あり）を実装する。自動テスト・CI から本番 AOJ への提出は絶対に行わない。
+   - **コンテンツ非同梱**: 問題文・画像・テストケースはプラグインバイナリ・リポジトリに同梱せず、オンデマンド取得し、キャッシュはユーザーのソースリポジトリ外（IDE キャッシュ等）に分離する。
 
 ---
 
 ## 2. AOJ API 整理
 
-AOJ は公式の REST / Resource / Data API を提供している。
+AOJ は公式の REST / Resource / Data API を提供している（2026/09/07 付で Main API は `https://judgeapi.u-aizu.ac.jp/` から `https://onlinejudge.u-aizu.ac.jp/api/` へ移行済み）。
 
-- **Core API Base**: `https://onlinejudge.u-aizu.ac.jp/api`（旧 `https://judgeapi.u-aizu.ac.jp` 互換）
+- **Main API Base**: `https://onlinejudge.u-aizu.ac.jp/api`
 - **Resource API Base**: `https://onlinejudge.u-aizu.ac.jp/resources`
 - **Testcase Data Base**: `https://judgedat.u-aizu.ac.jp`
 
