@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-beta.4] - 2026-12-31
+
+### Fixed
+- Fixed `AojLoginDialog` getting stuck at `"Authenticating..."` regardless of login success or failure by passing the dialog's `ModalityState.stateForComponent(contentPane)` to `ApplicationManager.invokeLater(...)` (default `NON_MODAL` callbacks were blocked until the modal dialog closed).
+- Improved login dialog status/error display (neutral color while authenticating, red wrapped error text on failure, disabled input fields during authentication).
+
 ## [0.1.0-beta.3] - 2026-12-31
 
 ### Fixed

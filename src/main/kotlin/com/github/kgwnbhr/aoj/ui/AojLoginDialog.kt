@@ -4,9 +4,11 @@ import com.github.kgwnbhr.aoj.api.AojUser
 import com.github.kgwnbhr.aoj.auth.AojAuthService
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.ui.DialogWrapper
 import com.intellij.openapi.ui.ValidationInfo
+import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBPasswordField
@@ -20,7 +22,9 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
     private val userIdField = JBTextField(24)
     private val passwordField = JBPasswordField().apply { columns = 24 }
     private val rememberCheck = JBCheckBox("Save credentials securely in IDE PasswordSafe", true)
-    private val errorLabel = JBLabel("").apply { foreground = Color(0xD9, 0x38, 0x3A) }
+    private val statusLabel = JBLabel(" ")
+
+    private val errorColor = JBColor(Color(0xD9, 0x38, 0x3A), Color(0xF7, 0x54, 0x64))
 
     var loggedInUser: AojUser? = null
         private set
@@ -45,7 +49,7 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
             .addLabeledComponent("Password:", passwordField)
             .addComponent(rememberCheck)
             .addComponent(note)
-            .addComponent(errorLabel)
+            .addComponent(statusLabel)
             .panel.apply {
                 border = JBUI.Borders.empty(6)
             }
@@ -68,23 +72,40 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
         val userId = userIdField.text.trim()
         val password = String(passwordField.password)
         val remember = rememberCheck.isSelected
+        val modality = ModalityState.stateForComponent(contentPane)
 
         isOKActionEnabled = false
-        errorLabel.text = "Authenticating..."
+        userIdField.isEnabled = false
+        passwordField.isEnabled = false
+        statusLabel.foreground = JBColor.GRAY
+        statusLabel.text = "Authenticating..."
 
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
                 val user = AojAuthService.getInstance().login(userId, password, remember)
-                ApplicationManager.getApplication().invokeLater {
+                ApplicationManager.getApplication().invokeLater({
+                    if (!isShowing) return@invokeLater
                     loggedInUser = user
-                    super.doOKAction()
-                }
-            } catch (e: Exception) {
-                ApplicationManager.getApplication().invokeLater {
+                    close(OK_EXIT_CODE)
+                }, modality)
+            } catch (e: Throwable) {
+                val msg = e.message?.takeIf { it.isNotBlank() }
+                    ?: "Login failed. Please check your User ID and password."
+                ApplicationManager.getApplication().invokeLater({
+                    if (!isShowing) return@invokeLater
                     isOKActionEnabled = true
-                    errorLabel.text = e.message ?: "Login failed. Please check your User ID and password."
-                }
+                    userIdField.isEnabled = true
+                    passwordField.isEnabled = true
+                    statusLabel.foreground = errorColor
+                    statusLabel.text = "<html><body style='width:320px'>${escapeHtml(msg)}</body></html>"
+                    pack()
+                }, modality)
             }
         }
     }
+
+    private fun escapeHtml(text: String): String =
+        text.replace("&", "&amp;")
+            .replace("<", "&lt;")
+            .replace(">", "&gt;")
 }
