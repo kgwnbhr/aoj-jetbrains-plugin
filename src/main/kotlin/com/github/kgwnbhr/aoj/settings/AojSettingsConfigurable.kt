@@ -2,10 +2,15 @@ package com.github.kgwnbhr.aoj.settings
 
 import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
+import com.github.kgwnbhr.aoj.auth.AojAuthService
 import com.github.kgwnbhr.aoj.language.LanguageProfile
 import com.github.kgwnbhr.aoj.language.LanguageProfiles
+import com.github.kgwnbhr.aoj.ui.AojLoginDialog
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.options.SearchableConfigurable
 import com.intellij.openapi.ui.ComboBox
+import com.intellij.openapi.ui.Messages
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -15,6 +20,7 @@ import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Dimension
+import java.awt.FlowLayout
 import java.awt.Font
 import javax.swing.JButton
 import javax.swing.JComponent
@@ -22,6 +28,9 @@ import javax.swing.JPanel
 
 class AojSettingsConfigurable : SearchableConfigurable {
     private var panel: JPanel? = null
+    private lateinit var accountLabel: JBLabel
+    private lateinit var accountStatusLabel: JBLabel
+    private lateinit var authActionButton: JButton
     private lateinit var displayLangCombo: ComboBox<AojDisplayLanguage>
     private lateinit var languageCombo: ComboBox<LanguageProfile>
     private lateinit var workspaceDirField: JBTextField
@@ -52,6 +61,14 @@ class AojSettingsConfigurable : SearchableConfigurable {
     override fun getDisplayName(): String = AojBundle.message("settings.displayName")
 
     override fun createComponent(): JComponent {
+        accountLabel = JBLabel()
+        accountStatusLabel = JBLabel()
+        authActionButton = JButton()
+        val accountRow = JPanel(FlowLayout(FlowLayout.LEFT, 8, 0)).apply {
+            add(accountStatusLabel)
+            add(authActionButton)
+        }
+
         displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray())
         languageCombo = ComboBox(LanguageProfiles.ALL.toTypedArray())
         workspaceDirField = JBTextField()
@@ -93,12 +110,48 @@ class AojSettingsConfigurable : SearchableConfigurable {
             add(footer, BorderLayout.SOUTH)
         }
 
+        authActionButton.addActionListener {
+            val lang = selectedDisplayLanguage()
+            val auth = AojAuthService.getInstance()
+            if (auth.isLoggedIn()) {
+                val parentComp = panel ?: authActionButton
+                val res = Messages.showYesNoCancelDialog(
+                    parentComp,
+                    AojBundle.t(lang, "main.logout.message"),
+                    AojBundle.t(lang, "main.logout.title"),
+                    AojBundle.t(lang, "main.logout.confirm"),
+                    AojBundle.t(lang, "main.logout.forget"),
+                    AojBundle.t(lang, "main.logout.cancel"),
+                    Messages.getQuestionIcon(),
+                )
+                if (res == Messages.YES || res == Messages.NO) {
+                    val forget = (res == Messages.NO)
+                    val modality = ModalityState.stateForComponent(parentComp)
+                    authActionButton.isEnabled = false
+                    ApplicationManager.getApplication().executeOnPooledThread {
+                        runCatching { auth.logout(clearSavedCredentials = forget) }
+                        ApplicationManager.getApplication().invokeLater({
+                            authActionButton.isEnabled = true
+                            refreshAccountStatus(selectedDisplayLanguage())
+                        }, modality)
+                    }
+                }
+            } else {
+                val parentComp = panel ?: authActionButton
+                val dialog = AojLoginDialog(parentComp, lang)
+                if (dialog.showAndGet()) {
+                    refreshAccountStatus(selectedDisplayLanguage())
+                }
+            }
+        }
+
         displayLangCombo.addActionListener {
-            val lang = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
-            applyLocaleTexts(lang)
+            applyLocaleTexts(selectedDisplayLanguage())
         }
 
         val form = FormBuilder.createFormBuilder()
+            .addLabeledComponent(accountLabel, accountRow)
+            .addSeparator()
             .addLabeledComponent(displayLangLabel, displayLangCombo)
             .addLabeledComponent(defaultLangLabel, languageCombo)
             .addSeparator()
@@ -125,7 +178,23 @@ class AojSettingsConfigurable : SearchableConfigurable {
         return form
     }
 
+    private fun selectedDisplayLanguage(): AojDisplayLanguage =
+        displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
+
+    private fun refreshAccountStatus(lang: AojDisplayLanguage) {
+        val user = AojAuthService.getInstance().currentUser
+        if (user != null) {
+            accountStatusLabel.text = AojBundle.t(lang, "main.auth.loggedIn", user.id)
+            authActionButton.text = AojBundle.t(lang, "main.btn.logout")
+        } else {
+            accountStatusLabel.text = AojBundle.t(lang, "main.auth.loggedOut")
+            authActionButton.text = AojBundle.t(lang, "main.btn.login")
+        }
+    }
+
     private fun applyLocaleTexts(lang: AojDisplayLanguage) {
+        accountLabel.text = AojBundle.t(lang, "settings.label.account")
+        refreshAccountStatus(lang)
         displayLangLabel.text = AojBundle.t(lang, "settings.label.displayLang")
         defaultLangLabel.text = AojBundle.t(lang, "settings.label.defaultLang")
         workspaceDirLabel.text = AojBundle.t(lang, "settings.label.workspaceDir")
@@ -150,7 +219,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
     override fun isModified(): Boolean {
         val s = AojSettingsState.getInstance()
         val selectedLang = languageCombo.selectedItem as? LanguageProfile ?: LanguageProfiles.GO
-        val selectedDisplay = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
+        val selectedDisplay = selectedDisplayLanguage()
         return s.displayLanguageCode != selectedDisplay.code ||
             s.defaultLanguageId != selectedLang.id ||
             s.workspaceDir != workspaceDirField.text.trim() ||
@@ -169,7 +238,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
     override fun apply() {
         val s = AojSettingsState.getInstance()
         val selectedLang = languageCombo.selectedItem as? LanguageProfile ?: LanguageProfiles.GO
-        val selectedDisplay = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
+        val selectedDisplay = selectedDisplayLanguage()
         val langChanged = s.displayLanguageCode != selectedDisplay.code
         val acSettingChanged = s.defaultLanguageId != selectedLang.id ||
             s.trackAcByCurrentLanguageOnly != acCurrentLangOnlyCheck.isSelected

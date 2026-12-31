@@ -46,7 +46,6 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
     private var currentLang: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
     private var currentProblem: AojProblemRef? = null
-    private var lastLoadedHtml: String? = null
 
     private data class EditableTestRow(
         var serial: Int,
@@ -85,8 +84,6 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
     }
 
     private val runAllButton = JButton()
-    private val runSelectedButton = JButton()
-    private val fetchButton = JButton()
     private val addCustomButton = JButton()
     private val deleteButton = JButton()
     private val diffButton = JButton()
@@ -119,8 +116,6 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
             border = JBUI.Borders.empty(6, 6, 4, 6)
             val buttons = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
                 add(runAllButton)
-                add(runSelectedButton)
-                add(fetchButton)
                 add(addCustomButton)
                 add(deleteButton)
                 add(diffButton)
@@ -156,9 +151,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         inputArea.document.addDocumentListener(syncListener)
         expectedArea.document.addDocumentListener(syncListener)
 
-        runAllButton.addActionListener { runTests(onlySelected = false) }
-        runSelectedButton.addActionListener { runTests(onlySelected = true) }
-        fetchButton.addActionListener { currentProblem?.let { fetchSamples(it, lastLoadedHtml, forceRefresh = true) } }
+        runAllButton.addActionListener { runAllTests() }
         addCustomButton.addActionListener { addCustomCase() }
         deleteButton.addActionListener { deleteSelectedCase() }
         diffButton.addActionListener { showDiffForSelectedCase() }
@@ -172,8 +165,6 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
     fun applyLocale(lang: AojDisplayLanguage) {
         currentLang = lang
         runAllButton.text = AojBundle.t(lang, "test.btn.runAll")
-        runSelectedButton.text = AojBundle.t(lang, "test.btn.runSelected")
-        fetchButton.text = AojBundle.t(lang, "test.btn.fetch")
         addCustomButton.text = AojBundle.t(lang, "test.btn.addCustom")
         deleteButton.text = AojBundle.t(lang, "test.btn.delete")
         diffButton.text = AojBundle.t(lang, "test.btn.diff")
@@ -207,9 +198,6 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
     fun setProblem(problem: AojProblemRef, htmlFallback: String? = null) {
         val changed = currentProblem?.effectiveProblemId != problem.effectiveProblemId
         currentProblem = problem
-        if (htmlFallback != null) {
-            lastLoadedHtml = htmlFallback
-        }
         if (changed) {
             fetchSamples(problem, htmlFallback, forceRefresh = false)
         } else if (rows.isEmpty() && !htmlFallback.isNullOrBlank()) {
@@ -219,14 +207,13 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
     fun onHtmlLoaded(problem: AojProblemRef, html: String) {
         if (currentProblem?.effectiveProblemId != problem.effectiveProblemId) return
-        lastLoadedHtml = html
         if (rows.isEmpty()) {
             fetchSamples(problem, html, forceRefresh = true)
         }
     }
 
     fun triggerRunAll() {
-        runTests(onlySelected = false)
+        runAllTests()
     }
 
     private fun fetchSamples(problem: AojProblemRef, fallbackHtml: String?, forceRefresh: Boolean) {
@@ -297,22 +284,11 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         }
     }
 
-    private fun runTests(onlySelected: Boolean) {
+    private fun runAllTests() {
         if (!running.compareAndSet(false, true)) return
         saveEditorsToSelectedRow()
 
-        val targetIndices = if (onlySelected) {
-            val idx = table.selectedRow
-            if (idx !in rows.indices) {
-                running.set(false)
-                summaryLabel.text = AojBundle.t(currentLang, "test.status.selectFirst")
-                return
-            }
-            listOf(idx)
-        } else {
-            rows.indices.toList()
-        }
-
+        val targetIndices = rows.indices.toList()
         if (targetIndices.isEmpty()) {
             running.set(false)
             summaryLabel.text = AojBundle.t(currentLang, "test.status.noCases")
@@ -484,8 +460,6 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
     private fun setButtonsEnabled(enabled: Boolean) {
         runAllButton.isEnabled = enabled
-        runSelectedButton.isEnabled = enabled
-        fetchButton.isEnabled = enabled
         addCustomButton.isEnabled = enabled
         deleteButton.isEnabled = enabled
     }

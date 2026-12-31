@@ -11,31 +11,20 @@ import com.intellij.openapi.Disposable
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.util.Disposer
 import com.intellij.ui.JBColor
-import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBPanel
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
-import java.awt.FlowLayout
-import javax.swing.JButton
 import javax.swing.JEditorPane
-import javax.swing.JPanel
 import javax.swing.event.HyperlinkEvent
 
 class ProblemViewerPanel(
     parentDisposable: Disposable,
-    private val onCreateOrOpenCode: (AojProblemRef) -> Unit,
     private val onDescriptionLoaded: (AojProblemRef, AojProblemDescription) -> Unit,
 ) : JBPanel<ProblemViewerPanel>(BorderLayout()), Disposable {
 
     private val api get() = AojApiService.getInstance().client
     private var currentProblem: AojProblemRef? = null
     private var displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
-
-    private val titleLabel = JBLabel()
-    private val createCodeButton = JButton().apply { isEnabled = false }
-    private val openWebButton = JButton().apply { isEnabled = false }
-    private val reloadButton = JButton().apply { isEnabled = false }
 
     private val jcefView: HtmlViewHandle? = JcefHtmlViewFactory.tryCreate(this)
 
@@ -55,42 +44,18 @@ class ProblemViewerPanel(
     init {
         Disposer.register(parentDisposable, this)
 
-        val header = JPanel(BorderLayout(6, 4)).apply {
-            border = JBUI.Borders.empty(6, 8)
-            add(titleLabel, BorderLayout.CENTER)
-            val actions = JPanel(FlowLayout(FlowLayout.RIGHT, 4, 0)).apply {
-                add(createCodeButton)
-                add(openWebButton)
-                add(reloadButton)
-            }
-            add(actions, BorderLayout.EAST)
-        }
-
-        createCodeButton.addActionListener {
-            currentProblem?.let(onCreateOrOpenCode)
-        }
-        openWebButton.addActionListener {
-            currentProblem?.let { BrowserUtil.browse(it.webUrl) }
-        }
-        reloadButton.addActionListener {
-            currentProblem?.let { loadProblem(it, forceRefresh = true) }
-        }
-
-        add(header, BorderLayout.NORTH)
         if (jcefView != null) {
             add(jcefView.component, BorderLayout.CENTER)
         } else {
             add(JBScrollPane(fallbackPane!!), BorderLayout.CENTER)
         }
 
-        applyLocaleTexts(displayLanguage)
         renderPlaceholder(AojBundle.t(displayLanguage, "viewer.placeholder.body"))
     }
 
     fun setDisplayLanguage(language: AojDisplayLanguage) {
         val changed = displayLanguage != language
         displayLanguage = language
-        applyLocaleTexts(language)
         if (currentProblem == null) {
             renderPlaceholder(AojBundle.t(language, "viewer.placeholder.body"))
         } else if (changed) {
@@ -98,22 +63,8 @@ class ProblemViewerPanel(
         }
     }
 
-    private fun applyLocaleTexts(language: AojDisplayLanguage) {
-        createCodeButton.text = AojBundle.t(language, "viewer.btn.openCode")
-        openWebButton.text = AojBundle.t(language, "viewer.btn.openWeb")
-        reloadButton.text = AojBundle.t(language, "viewer.btn.reload")
-        if (currentProblem == null) {
-            titleLabel.text = AojBundle.t(language, "viewer.placeholder.initial")
-        }
-    }
-
     fun loadProblem(problem: AojProblemRef, forceRefresh: Boolean = false) {
         currentProblem = problem
-        titleLabel.text = "${problem.effectiveProblemId}  ${problem.title}"
-        createCodeButton.isEnabled = true
-        openWebButton.isEnabled = true
-        reloadButton.isEnabled = true
-
         val lang = displayLanguage
         renderPlaceholder(AojBundle.t(lang, "viewer.placeholder.loading", problem.effectiveProblemId))
 

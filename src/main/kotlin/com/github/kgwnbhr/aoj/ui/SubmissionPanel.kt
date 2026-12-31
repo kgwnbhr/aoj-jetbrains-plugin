@@ -8,13 +8,10 @@ import com.github.kgwnbhr.aoj.api.AojProblemRef
 import com.github.kgwnbhr.aoj.api.AojSubmissionRecord
 import com.github.kgwnbhr.aoj.api.AojVerdict
 import com.github.kgwnbhr.aoj.auth.AojAuthService
-import com.github.kgwnbhr.aoj.language.LanguageProfile
-import com.github.kgwnbhr.aoj.language.LanguageProfiles
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
 import com.github.kgwnbhr.aoj.workspace.ProblemWorkspaceService
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.project.Project
-import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.Messages
 import com.intellij.ui.JBSplitter
 import com.intellij.ui.components.JBLabel
@@ -26,7 +23,6 @@ import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.Color
 import java.awt.Component
-import java.awt.FlowLayout
 import java.awt.Font
 import java.time.Instant
 import java.time.ZoneId
@@ -52,13 +48,7 @@ class SubmissionPanel(
     private val historyRecords = mutableListOf<AojSubmissionRecord>()
 
     private val targetLabel = JBLabel()
-    private val languageLabel = JBLabel()
-    private val languageCombo = ComboBox(LanguageProfiles.ALL.toTypedArray()).apply {
-        selectedItem = AojSettingsState.getInstance().defaultLanguageProfile()
-    }
-    private val detectButton = JButton()
     private val submitButton = JButton()
-    private val refreshHistoryButton = JButton()
 
     private val verdictSummaryLabel = JBLabel()
     private val verdictDetailsArea = JBTextArea(8, 40).apply {
@@ -103,17 +93,10 @@ class SubmissionPanel(
     }
 
     init {
-        val topControls = JPanel(BorderLayout(4, 6)).apply {
+        val topControls = JPanel(BorderLayout(8, 0)).apply {
             border = JBUI.Borders.empty(6, 8)
-            add(targetLabel, BorderLayout.NORTH)
-            val row = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
-                add(languageLabel)
-                add(languageCombo)
-                add(detectButton)
-                add(submitButton)
-                add(refreshHistoryButton)
-            }
-            add(row, BorderLayout.SOUTH)
+            add(targetLabel, BorderLayout.CENTER)
+            add(submitButton, BorderLayout.EAST)
         }
 
         val verdictBox = JPanel(BorderLayout(0, 4)).apply {
@@ -133,9 +116,7 @@ class SubmissionPanel(
             secondComponent = historyBox
         }
 
-        detectButton.addActionListener { detectFromActiveEditor() }
         submitButton.addActionListener { triggerSubmit() }
-        refreshHistoryButton.addActionListener { refreshHistory() }
 
         add(topControls, BorderLayout.NORTH)
         add(splitter, BorderLayout.CENTER)
@@ -145,10 +126,7 @@ class SubmissionPanel(
 
     fun applyLocale(lang: AojDisplayLanguage) {
         currentLang = lang
-        languageLabel.text = AojBundle.t(lang, "submit.label.language")
-        detectButton.text = AojBundle.t(lang, "submit.btn.detect")
         submitButton.text = AojBundle.t(lang, "submit.btn.submit")
-        refreshHistoryButton.text = AojBundle.t(lang, "submit.btn.refresh")
         historyTitleLabel.text = AojBundle.t(lang, "submit.history.title")
         updateTargetLabel()
         if (!hasSubmittedOnce) {
@@ -164,7 +142,7 @@ class SubmissionPanel(
     }
 
     fun syncDefaultLanguage() {
-        languageCombo.selectedItem = AojSettingsState.getInstance().defaultLanguageProfile()
+        updateTargetLabel()
     }
 
     fun refreshHistory() {
@@ -244,8 +222,7 @@ class SubmissionPanel(
             return
         }
 
-        val selectedProfile = languageCombo.selectedItem as? LanguageProfile ?: activeFile.languageProfile
-        val submitLang = selectedProfile.aojLanguageName
+        val submitLang = activeFile.languageProfile.aojLanguageName
         val isArenaSubmit = !targetArenaId.isNullOrBlank() && !targetArenaProblemId.isNullOrBlank()
         val targetDisplay = if (isArenaSubmit) {
             "Arena $targetArenaId / $targetArenaProblemId" +
@@ -341,47 +318,15 @@ class SubmissionPanel(
         }
     }
 
-    private fun detectFromActiveEditor() {
-        val active = ProblemWorkspaceService.getInstance(project).getActiveSolutionFile(currentProblem)
-        if (active == null) {
-            verdictSummaryLabel.text = AojBundle.t(currentLang, "submit.status.noEditor")
-            return
-        }
-        languageCombo.selectedItem = active.languageProfile
-        val det = active.detectedProblem
-        if (det != null) {
-            currentProblem = AojProblemRef(
-                problemId = det.problemId,
-                title = currentProblem?.takeIf { it.problemId == det.problemId }?.title ?: det.problemId,
-                arenaId = det.arenaId,
-                arenaProblemId = det.arenaProblemId,
-            )
-            updateTargetLabel()
-            refreshHistory()
-            verdictSummaryLabel.text = AojBundle.t(
-                currentLang,
-                "submit.status.detected",
-                det.problemId,
-                active.languageProfile.displayName,
-                active.path.fileName.toString(),
-            )
-        } else {
-            verdictSummaryLabel.text = AojBundle.t(
-                currentLang,
-                "submit.status.detectFailed",
-                active.path.fileName.toString(),
-            )
-        }
-    }
-
     private fun updateTargetLabel() {
         val p = currentProblem
+        val langName = AojSettingsState.getInstance().defaultLanguageProfile().displayName
         targetLabel.text = if (p == null) {
             AojBundle.t(currentLang, "submit.target.none")
         } else if (!p.arenaId.isNullOrBlank()) {
-            AojBundle.t(currentLang, "submit.target.arena", p.arenaId, p.arenaProblemId.orEmpty(), p.problemId, p.title)
+            AojBundle.t(currentLang, "submit.target.arena", p.arenaId, p.arenaProblemId.orEmpty(), p.problemId, p.title) + " [$langName]"
         } else {
-            AojBundle.t(currentLang, "submit.target.problem", p.problemId, p.title)
+            AojBundle.t(currentLang, "submit.target.problem", p.problemId, p.title) + " [$langName]"
         }
     }
 

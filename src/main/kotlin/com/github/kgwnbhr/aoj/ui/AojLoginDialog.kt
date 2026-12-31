@@ -1,6 +1,7 @@
 package com.github.kgwnbhr.aoj.ui
 
 import com.github.kgwnbhr.aoj.AojBundle
+import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojUser
 import com.github.kgwnbhr.aoj.auth.AojAuthService
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
@@ -17,13 +18,14 @@ import com.intellij.ui.components.JBTextField
 import com.intellij.util.ui.FormBuilder
 import com.intellij.util.ui.JBUI
 import java.awt.Color
+import java.awt.Component
 import javax.swing.JComponent
 
-class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
-    private val lang = AojSettingsState.getInstance().displayLanguage()
+class AojLoginDialog : DialogWrapper {
+    private val lang: AojDisplayLanguage
     private val userIdField = JBTextField(24)
     private val passwordField = JBPasswordField().apply { columns = 24 }
-    private val rememberCheck = JBCheckBox(AojBundle.t(lang, "login.check.remember"), true)
+    private val rememberCheck = JBCheckBox("", true)
     private val statusLabel = JBLabel(" ")
 
     private val errorColor = JBColor(Color(0xD9, 0x38, 0x3A), Color(0xF7, 0x54, 0x64))
@@ -31,9 +33,26 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
     var loggedInUser: AojUser? = null
         private set
 
-    init {
+    constructor(
+        project: Project?,
+        displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage(),
+    ) : super(project, true) {
+        this.lang = displayLanguage
+        initDialog()
+    }
+
+    constructor(
+        parent: Component,
+        displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage(),
+    ) : super(parent, true) {
+        this.lang = displayLanguage
+        initDialog()
+    }
+
+    private fun initDialog() {
         title = AojBundle.t(lang, "login.title")
         setOKButtonText(AojBundle.t(lang, "login.btn.ok"))
+        rememberCheck.text = AojBundle.t(lang, "login.check.remember")
         val savedUser = AojSettingsState.getInstance().savedUsername
         if (savedUser.isNotBlank()) {
             userIdField.text = savedUser

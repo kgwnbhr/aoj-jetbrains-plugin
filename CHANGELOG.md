@@ -1,5 +1,14 @@
 # Changelog
 
+## [0.1.0-beta.8] - 2026-12-31
+
+### Improved
+- Streamlined the Tool Window UI by removing non-essential and duplicate controls:
+  - **Header**: Consolidated into a single row (`Open / Create Code` and `Settings` only); moved Login / Logout and display-language selection into `Settings → Tools → AOJ Companion` (submitting while logged out still prompts login automatically).
+  - **`Problem` (`問題文`) tab**: Removed the entire header bar (`Open in Browser`, `Reload`, and duplicate `Open / Create Code`), maximizing reading space.
+  - **`Test` (`テスト`) tab**: Removed `Run Selected` and `Fetch Samples` buttons (samples load automatically).
+  - **`Submit` (`提出`) tab**: Removed the redundant language dropdown, `Detect from Editor`, and `Refresh History` buttons (language is inferred from editor/settings and history refreshes automatically).
+
 ## [0.1.0-beta.7] - 2026-12-31
 
 ### Added
