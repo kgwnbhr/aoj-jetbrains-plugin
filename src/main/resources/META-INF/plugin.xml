@@ -1,0 +1,22 @@
+<idea-plugin>
+    <id>com.github.kgwnbhr.aoj</id>
+    <name>AOJ for JetBrains</name>
+    <vendor>kgwnbhr</vendor>
+
+    <description><![CDATA[
+        Aizu Online Judge (AOJ) integration plugin for JetBrains IDEs (GoLand, IntelliJ IDEA, CLion, RustRover, PyCharm, etc.).<br/>
+        Browse courses and contest problems, inspect problem statements, run sample test cases locally, and submit solutions directly from your IDE.
+    ]]></description>
+
+    <!-- Core platform dependency only so the plugin works across all JetBrains IDEs -->
+    <depends>com.intellij.modules.platform</depends>
+
+    <resource-bundle>messages.AojBundle</resource-bundle>
+
+    <extensions defaultExtensionNs="com.intellij">
+        <toolWindow
+            id="AOJ"
+            anchor="right"
+            factoryClass="com.github.kgwnbhr.aoj.ui.AojToolWindowFactory"/>
+    </extensions>
+</idea-plugin>
