@@ -1,5 +1,10 @@
 # Changelog
 
+## [0.1.0-beta.12] - 2026-12-31
+
+### Fixed
+- Fixed horizontal overflow of text fields and the custom template editor in `Settings → Tools → AOJ Companion` by wrapping the settings form in a `Scrollable` viewport-width-tracking container, removing fixed wide minimum sizes on the template panel, and stacking the template hint and reset button vertically.
+
 ## [0.1.0-beta.11] - 2026-12-31
 
 ### Improved

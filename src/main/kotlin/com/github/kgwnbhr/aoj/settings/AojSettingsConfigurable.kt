@@ -11,6 +11,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.options.SearchableConfigurable
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.Messages
+import com.intellij.ui.JBColor
 import com.intellij.ui.JBIntSpinner
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
@@ -23,9 +24,11 @@ import java.awt.BorderLayout
 import java.awt.Dimension
 import java.awt.FlowLayout
 import java.awt.Font
+import java.awt.Rectangle
 import javax.swing.JButton
 import javax.swing.JComponent
 import javax.swing.JPanel
+import javax.swing.Scrollable
 
 class AojSettingsConfigurable : SearchableConfigurable {
     private var panel: JPanel? = null
@@ -85,14 +88,14 @@ class AojSettingsConfigurable : SearchableConfigurable {
             AojSettingsState.MIN_FONT_SIZE,
             AojSettingsState.MAX_FONT_SIZE,
         )
-        workspaceDirField = JBTextField()
+        workspaceDirField = JBTextField(20)
         organizeByCategoryCheck = JBCheckBox()
         autoCreateGoModCheck = JBCheckBox()
-        compileCmdField = JBTextField()
-        runCmdField = JBTextField()
-        extraPathField = JBTextField()
+        compileCmdField = JBTextField(20)
+        runCmdField = JBTextField(20)
+        extraPathField = JBTextField(20)
         ignoreWhitespaceCheck = JBCheckBox()
-        floatToleranceField = JBTextField()
+        floatToleranceField = JBTextField(20)
         acCurrentLangOnlyCheck = JBCheckBox()
 
         displayLangLabel = JBLabel()
@@ -105,9 +108,12 @@ class AojSettingsConfigurable : SearchableConfigurable {
         extraPathLabel = JBLabel()
         floatToleranceLabel = JBLabel()
         templateLabel = JBLabel()
-        templateHintLabel = JBLabel()
+        templateHintLabel = JBLabel().apply {
+            foreground = JBColor.GRAY
+            font = font?.deriveFont((font.size2D - 1f).coerceAtLeast(10f))
+        }
 
-        templateArea = JBTextArea(12, 60).apply {
+        templateArea = JBTextArea(10, 20).apply {
             font = Font(Font.MONOSPACED, Font.PLAIN, 12)
         }
         resetTemplateBtn = JButton().apply {
@@ -116,13 +122,20 @@ class AojSettingsConfigurable : SearchableConfigurable {
                 templateArea.text = selected.defaultTemplate
             }
         }
-        val templatePanel = JPanel(BorderLayout(0, 6)).apply {
-            add(JBScrollPane(templateArea).apply { preferredSize = Dimension(520, 220) }, BorderLayout.CENTER)
-            val footer = JPanel(BorderLayout()).apply {
-                add(templateHintLabel, BorderLayout.WEST)
-                add(resetTemplateBtn, BorderLayout.EAST)
+        val templateScroll = JBScrollPane(templateArea).apply {
+            preferredSize = Dimension(100, 180)
+            minimumSize = Dimension(100, 120)
+        }
+        val templateFooter = JPanel(BorderLayout(0, 4)).apply {
+            add(templateHintLabel, BorderLayout.NORTH)
+            val btnRow = JPanel(FlowLayout(FlowLayout.LEFT, 0, 0)).apply {
+                add(resetTemplateBtn)
             }
-            add(footer, BorderLayout.SOUTH)
+            add(btnRow, BorderLayout.SOUTH)
+        }
+        val templatePanel = JPanel(BorderLayout(0, 6)).apply {
+            add(templateScroll, BorderLayout.CENTER)
+            add(templateFooter, BorderLayout.SOUTH)
         }
 
         authActionButton.addActionListener {
@@ -188,10 +201,29 @@ class AojSettingsConfigurable : SearchableConfigurable {
             .addComponentFillVertically(JPanel(), 0)
             .panel
 
-        form.border = JBUI.Borders.empty(8)
-        panel = form
+        form.border = JBUI.Borders.empty(8, 8, 8, 12)
+        val root = ViewportWidthPanel(form)
+        panel = root
         reset()
-        return form
+        return root
+    }
+
+    private class ViewportWidthPanel(content: JComponent) : JPanel(BorderLayout()), Scrollable {
+        init {
+            add(content, BorderLayout.NORTH)
+        }
+
+        override fun getPreferredScrollableViewportSize(): Dimension = preferredSize
+
+        override fun getScrollableUnitIncrement(visibleRect: Rectangle, orientation: Int, direction: Int): Int =
+            JBUI.scale(16)
+
+        override fun getScrollableBlockIncrement(visibleRect: Rectangle, orientation: Int, direction: Int): Int =
+            JBUI.scale(64)
+
+        override fun getScrollableTracksViewportWidth(): Boolean = true
+
+        override fun getScrollableTracksViewportHeight(): Boolean = false
     }
 
     private fun selectedDisplayLanguage(): AojDisplayLanguage =
