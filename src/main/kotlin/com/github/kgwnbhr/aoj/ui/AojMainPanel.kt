@@ -35,7 +35,6 @@ class AojMainPanel(
     private val authButton = JButton("Log In")
     private val displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray()).apply {
         selectedItem = AojSettingsState.getInstance().displayLanguage()
-        setRenderer { _, value, _, _, _ -> JBLabel(value?.label ?: "") }
     }
     private val settingsButton = JButton("Settings")
 

@@ -9,6 +9,8 @@ enum class AojDisplayLanguage(val code: String, val label: String) {
 
     fun fallback(): AojDisplayLanguage = if (this == JAPANESE) ENGLISH else JAPANESE
 
+    override fun toString(): String = label
+
     companion object {
         fun fromCode(code: String?): AojDisplayLanguage =
             entries.firstOrNull { it.code.equals(code, ignoreCase = true) } ?: JAPANESE

@@ -40,14 +40,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
     override fun getDisplayName(): String = AojBundle.message("settings.displayName")
 
     override fun createComponent(): JComponent {
-        displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray()).apply {
-            renderer = javax.swing.DefaultListCellRenderer().apply {
-                // Uses enum label below via custom renderer
-            }
-            setRenderer { _, value, _, _, _ ->
-                JBLabel(value?.label ?: "")
-            }
-        }
+        displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray())
         languageCombo = ComboBox(LanguageProfiles.ALL.toTypedArray())
         workspaceDirField = JBTextField()
         organizeByCategoryCheck = JBCheckBox("Organize files by course/category (e.g. aoj/ITP1/ITP1_1_B/main.go)")

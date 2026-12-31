@@ -17,6 +17,8 @@
 
     <!-- Core platform dependency only so the plugin works across all JetBrains IDEs -->
     <depends>com.intellij.modules.platform</depends>
+    <!-- Optional JCEF module dependency required by IntelliJ Platform 2026.2+ -->
+    <depends optional="true" config-file="aoj-jcef.xml">com.intellij.modules.jcef</depends>
 
     <resource-bundle>messages.AojBundle</resource-bundle>
 

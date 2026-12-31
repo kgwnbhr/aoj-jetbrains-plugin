@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-beta.3] - 2026-12-31
+
+### Fixed
+- **GoLand / IntelliJ Platform 2026.2+ compatibility**: Declared optional dependency on `com.intellij.modules.jcef` (`META-INF/aoj-jcef.xml`) and isolated all JCEF references in `JcefHtmlViewFactory` with safe `Throwable` fallback to Swing HTML, resolving `NoClassDefFoundError: com/intellij/ui/jcef/JBCefApp`.
+- **Gson packaging**: Explicitly bundled `com.google.code.gson:gson:2.11.0` inside the plugin distribution to prevent `PluginClassLoader` resolution failures on 2026.x IDEs.
+- **Action & Deprecated API cleanup**: Implemented `getActionUpdateThread()` (`BGT`) on plugin actions, replaced deprecated `DynamicBundle` constructor and `FileEditorManager.openFile(VirtualFile, boolean)`, and standardized combo box renderers.
+- Verified compatibility against **GoLand 2026.3.2 (`GO-263.9005.82`)** with JetBrains Plugin Verifier (0 compatibility issues, 0 deprecated API usages).
+
 ## [0.1.0-beta.2] - 2026-12-31
 
 ### Fixed

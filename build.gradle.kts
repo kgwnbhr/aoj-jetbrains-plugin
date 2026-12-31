@@ -22,6 +22,7 @@ repositories {
 }
 
 dependencies {
+    implementation(libs.gson)
     testImplementation(libs.junit)
     testImplementation(libs.opentest4j)
 
@@ -55,7 +56,12 @@ intellijPlatform {
 
     pluginVerification {
         ides {
-            recommended()
+            val verifyIdePath = providers.gradleProperty("verifyIdePath").orNull
+            if (!verifyIdePath.isNullOrBlank()) {
+                local(file(verifyIdePath))
+            } else {
+                recommended()
+            }
         }
     }
 }

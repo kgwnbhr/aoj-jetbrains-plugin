@@ -10,6 +10,7 @@ import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
+import com.intellij.openapi.fileEditor.OpenFileDescriptor
 import com.intellij.openapi.project.Project
 import com.intellij.openapi.vfs.LocalFileSystem
 import com.intellij.openapi.vfs.VirtualFile
@@ -187,7 +188,7 @@ class ProblemWorkspaceService(private val project: Project) {
         ApplicationManager.getApplication().invokeLater({
             if (!project.isDisposed) {
                 WriteIntentReadAction.run {
-                    FileEditorManager.getInstance(project).openFile(virtualFile, true)
+                    OpenFileDescriptor(project, virtualFile).navigate(true)
                 }
             }
         }, ModalityState.nonModal())

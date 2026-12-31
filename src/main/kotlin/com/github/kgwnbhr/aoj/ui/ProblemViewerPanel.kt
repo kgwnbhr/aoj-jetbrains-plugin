@@ -13,8 +13,6 @@ import com.intellij.ui.JBColor
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBPanel
 import com.intellij.ui.components.JBScrollPane
-import com.intellij.ui.jcef.JBCefApp
-import com.intellij.ui.jcef.JBCefBrowser
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.FlowLayout
@@ -38,13 +36,9 @@ class ProblemViewerPanel(
     private val openWebButton = JButton("Open in Browser").apply { isEnabled = false }
     private val reloadButton = JButton("Reload").apply { isEnabled = false }
 
-    private val cefBrowser: JBCefBrowser? = if (JBCefApp.isSupported()) {
-        JBCefBrowser().also { Disposer.register(this, it) }
-    } else {
-        null
-    }
+    private val jcefView: HtmlViewHandle? = JcefHtmlViewFactory.tryCreate(this)
 
-    private val fallbackPane: JEditorPane? = if (cefBrowser == null) {
+    private val fallbackPane: JEditorPane? = if (jcefView == null) {
         JEditorPane("text/html", "").apply {
             isEditable = false
             addHyperlinkListener { e ->
@@ -82,8 +76,8 @@ class ProblemViewerPanel(
         }
 
         add(header, BorderLayout.NORTH)
-        if (cefBrowser != null) {
-            add(cefBrowser.component, BorderLayout.CENTER)
+        if (jcefView != null) {
+            add(jcefView.component, BorderLayout.CENTER)
         } else {
             add(JBScrollPane(fallbackPane!!), BorderLayout.CENTER)
         }
@@ -155,8 +149,8 @@ class ProblemViewerPanel(
     }
 
     private fun setHtml(html: String) {
-        if (cefBrowser != null) {
-            cefBrowser.loadHTML(html)
+        if (jcefView != null) {
+            jcefView.loadHtml(html)
         } else {
             fallbackPane?.text = html
             fallbackPane?.caretPosition = 0
