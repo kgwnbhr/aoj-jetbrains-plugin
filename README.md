@@ -30,6 +30,18 @@
 - **Settings → Tools → AOJ Companion** で、使用言語・テンプレート・ファイル保存先・ビルド／実行コマンド・出力比較ルール（末尾空白や小数誤差）を自由に変更できます。
 - **Tools → AOJ Companion** メニューから、ローカルテストや提出にキーボードショートカットを割り当てることもできます。
 
+## スクリーンショット
+
+※いずれもデモ用データを用いて実際のプラグイン UI を描画した画面です。
+
+| Browse（コース・問題ブラウザ） | Problem（問題文ビューア） |
+|---|---|
+| ![Browse tab](docs/images/01-browse.png) | ![Problem tab](docs/images/02-problem.png) |
+
+| Test（サンプル実行・結果確認） | Submit（提出・ジャッジ結果・履歴） |
+|---|---|
+| ![Test tab](docs/images/03-test.png) | ![Submit tab](docs/images/04-submit.png) |
+
 ## プラグインのインストール方法（ZIP 配布）
 
 1. `./gradlew buildPlugin`（または GitHub Actions / Releases）から生成された `aoj-jetbrains-plugin-<version>.zip` を取得します。

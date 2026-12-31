@@ -283,7 +283,11 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
                 isCustom = r.isCustom,
             )
         }
+        val previousSelected = table.selectedRow.takeIf { it in rows.indices } ?: if (rows.isNotEmpty()) 0 else -1
         tableModel.fireTableDataChanged()
+        if (previousSelected in rows.indices) {
+            table.setRowSelectionInterval(previousSelected, previousSelected)
+        }
         setButtonsEnabled(false)
         summaryLabel.text = "Building & running ${selectedSamples.size} case(s)..."
 
@@ -334,6 +338,9 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
                         "Compile Error ($fileName, ${summary.compileElapsedMs} ms)"
                     } else {
                         "$passed / ${summary.results.size} Passed ($fileName, compile ${summary.compileElapsedMs} ms)"
+                    }
+                    if (table.selectedRow !in rows.indices && rows.isNotEmpty()) {
+                        table.setRowSelectionInterval(0, 0)
                     }
                     if (table.selectedRow in rows.indices) {
                         loadSelectedRowIntoEditors()

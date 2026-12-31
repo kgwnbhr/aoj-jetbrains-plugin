@@ -63,5 +63,10 @@ intellijPlatform {
 tasks {
     test {
         useJUnit()
+        val capture = System.getProperty("aoj.captureScreenshots") ?: "false"
+        systemProperty("aoj.captureScreenshots", capture)
+        if (capture == "true") {
+            systemProperty("ide.browser.jcef.enabled", "false")
+        }
     }
 }

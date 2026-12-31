@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.0-beta.2] - 2026-12-31
+
+### Fixed
+- Fixed IntelliJ Platform 2025.2+ threading and `TransactionGuard` handling (`WriteIntentReadAction` / `ModalityState.nonModal()`) when opening solution files and reading/saving active editor documents before running tests or submitting.
+- Preserved row selection in the `Test` tab after running test cases so Input / Expected / Actual outputs remain visible automatically.
+
+### Documentation
+- Added UI screenshots of all four tabs (`Browse`, `Problem`, `Test`, `Submit`) to `README.md`.
+- Updated `README.md` features section for readability and added explicit disclaimer and AI-assisted development notice to `README.md` and `plugin.xml`.
+
 ## [0.1.0-beta.1] - 2026-12-31
 
 Initial preview release of **AOJ Companion** (unofficial Aizu Online Judge plugin for JetBrains IDEs).

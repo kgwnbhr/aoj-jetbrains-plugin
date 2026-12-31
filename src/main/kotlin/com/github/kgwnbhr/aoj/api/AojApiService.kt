@@ -6,7 +6,8 @@ import java.util.concurrent.CopyOnWriteArrayList
 
 @Service(Service.Level.APP)
 class AojApiService {
-    val client: AojApiClient = AojApiClient()
+    @Volatile
+    var client: AojApiClient = AojApiClient()
 
     private val authListeners = CopyOnWriteArrayList<(AojUser?) -> Unit>()
 

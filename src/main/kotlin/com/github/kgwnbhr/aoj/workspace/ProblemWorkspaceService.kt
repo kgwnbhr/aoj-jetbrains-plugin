@@ -5,6 +5,8 @@ import com.github.kgwnbhr.aoj.language.LanguageProfile
 import com.github.kgwnbhr.aoj.language.LanguageProfiles
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
 import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.application.ModalityState
+import com.intellij.openapi.application.WriteIntentReadAction
 import com.intellij.openapi.components.Service
 import com.intellij.openapi.fileEditor.FileDocumentManager
 import com.intellij.openapi.fileEditor.FileEditorManager
@@ -182,11 +184,13 @@ class ProblemWorkspaceService(private val project: Project) {
         val virtualFile = LocalFileSystem.getInstance().refreshAndFindFileByNioFile(targetPath)
             ?: throw IllegalStateException("Failed to locate created file in VFS: $targetPath")
 
-        ApplicationManager.getApplication().invokeLater {
+        ApplicationManager.getApplication().invokeLater({
             if (!project.isDisposed) {
-                FileEditorManager.getInstance(project).openFile(virtualFile, true)
+                WriteIntentReadAction.run {
+                    FileEditorManager.getInstance(project).openFile(virtualFile, true)
+                }
             }
-        }
+        }, ModalityState.nonModal())
         return virtualFile
     }
 
@@ -194,36 +198,45 @@ class ProblemWorkspaceService(private val project: Project) {
         val settings = AojSettingsState.getInstance()
         var result: ActiveSolutionFile? = null
 
-        ApplicationManager.getApplication().invokeAndWait {
-            if (project.isDisposed) return@invokeAndWait
-            val docManager = FileDocumentManager.getInstance()
-            docManager.saveAllDocuments()
+        val task = Runnable {
+            if (project.isDisposed) return@Runnable
+            WriteIntentReadAction.run {
+                val docManager = FileDocumentManager.getInstance()
+                runCatching { docManager.saveAllDocuments() }
 
-            val selectedFile = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
-            val candidateFile = selectedFile ?: fallbackProblem?.let { prob ->
-                val expected = resolveSolutionPath(prob, settings.defaultLanguageProfile())
-                if (expected.isRegularFile()) {
-                    LocalFileSystem.getInstance().refreshAndFindFileByNioFile(expected)
-                } else {
-                    null
+                val selectedFile = FileEditorManager.getInstance(project).selectedFiles.firstOrNull()
+                val candidateFile = selectedFile ?: fallbackProblem?.let { prob ->
+                    val expected = resolveSolutionPath(prob, settings.defaultLanguageProfile())
+                    if (expected.isRegularFile()) {
+                        LocalFileSystem.getInstance().refreshAndFindFileByNioFile(expected)
+                    } else {
+                        null
+                    }
+                }
+
+                if (candidateFile != null && candidateFile.isInLocalFileSystem) {
+                    val path = Path.of(candidateFile.path)
+                    val doc = docManager.getDocument(candidateFile)
+                    val content = doc?.text ?: Files.readString(path, StandardCharsets.UTF_8)
+                    val profile = LanguageProfiles.findByExtension(path.extension)
+                        ?: settings.defaultLanguageProfile()
+                    val detected = ProblemWorkspacePlanner.detectProblem(content, path)
+                    result = ActiveSolutionFile(
+                        path = path,
+                        virtualFile = candidateFile,
+                        content = content,
+                        languageProfile = profile,
+                        detectedProblem = detected,
+                    )
                 }
             }
+        }
 
-            if (candidateFile != null && candidateFile.isInLocalFileSystem) {
-                val path = Path.of(candidateFile.path)
-                val doc = docManager.getDocument(candidateFile)
-                val content = doc?.text ?: Files.readString(path, StandardCharsets.UTF_8)
-                val profile = LanguageProfiles.findByExtension(path.extension)
-                    ?: settings.defaultLanguageProfile()
-                val detected = ProblemWorkspacePlanner.detectProblem(content, path)
-                result = ActiveSolutionFile(
-                    path = path,
-                    virtualFile = candidateFile,
-                    content = content,
-                    languageProfile = profile,
-                    detectedProblem = detected,
-                )
-            }
+        val app = ApplicationManager.getApplication()
+        if (app.isDispatchThread) {
+            task.run()
+        } else {
+            app.invokeAndWait(task, ModalityState.nonModal())
         }
 
         return result
