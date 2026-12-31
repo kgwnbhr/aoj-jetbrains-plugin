@@ -1,6 +1,8 @@
 package com.github.kgwnbhr.aoj.ui
 
+import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojApiService
+import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojProblemRef
 import com.github.kgwnbhr.aoj.api.AojSampleCase
 import com.github.kgwnbhr.aoj.runner.LocalCaseResult
@@ -42,6 +44,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
     private val runner = LocalTestRunner()
     private val running = AtomicBoolean(false)
 
+    private var currentLang: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
     private var currentProblem: AojProblemRef? = null
     private var lastLoadedHtml: String? = null
 
@@ -55,15 +58,20 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
     private val rows = mutableListOf<EditableTestRow>()
     private val tableModel = object : AbstractTableModel() {
-        private val cols = arrayOf("#", "Type", "Result", "Time")
         override fun getRowCount(): Int = rows.size
-        override fun getColumnCount(): Int = cols.size
-        override fun getColumnName(column: Int): String = cols[column]
+        override fun getColumnCount(): Int = 4
+        override fun getColumnName(column: Int): String = when (column) {
+            0 -> AojBundle.t(currentLang, "test.col.index")
+            1 -> AojBundle.t(currentLang, "test.col.type")
+            2 -> AojBundle.t(currentLang, "test.col.result")
+            3 -> AojBundle.t(currentLang, "test.col.time")
+            else -> ""
+        }
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
             val row = rows[rowIndex]
             return when (columnIndex) {
                 0 -> row.serial
-                1 -> if (row.isCustom) "Custom" else "Sample"
+                1 -> if (row.isCustom) AojBundle.t(currentLang, "test.type.custom") else AojBundle.t(currentLang, "test.type.sample")
                 2 -> row.result?.verdict?.label ?: "-"
                 3 -> row.result?.let { "${it.elapsedMs} ms" } ?: "-"
                 else -> ""
@@ -73,21 +81,22 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
     private val table = JBTable(tableModel).apply {
         setSelectionMode(ListSelectionModel.SINGLE_SELECTION)
-        columnModel.getColumn(0).preferredWidth = 36
-        columnModel.getColumn(1).preferredWidth = 64
-        columnModel.getColumn(2).preferredWidth = 58
-        columnModel.getColumn(3).preferredWidth = 68
         setDefaultRenderer(Any::class.java, VerdictCellRenderer())
     }
 
-    private val runAllButton = JButton("Run All")
-    private val runSelectedButton = JButton("Run Selected")
-    private val fetchButton = JButton("Fetch Samples")
-    private val addCustomButton = JButton("+ Custom")
-    private val deleteButton = JButton("Delete")
-    private val diffButton = JButton("Diff")
+    private val runAllButton = JButton()
+    private val runSelectedButton = JButton()
+    private val fetchButton = JButton()
+    private val addCustomButton = JButton()
+    private val deleteButton = JButton()
+    private val diffButton = JButton()
 
-    private val summaryLabel = JBLabel("Select a problem to load sample test cases.")
+    private val summaryLabel = JBLabel()
+
+    private val inputTitleLabel = JBLabel()
+    private val expectedTitleLabel = JBLabel()
+    private val actualTitleLabel = JBLabel()
+    private val stderrTitleLabel = JBLabel()
 
     private val monoFont = Font(Font.MONOSPACED, Font.PLAIN, 12)
     private val inputArea = JBTextArea(5, 30).apply { font = monoFont }
@@ -104,6 +113,8 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
     private var updatingEditorFields = false
 
     init {
+        configureColumnWidths()
+
         val toolbar = JPanel(BorderLayout(4, 4)).apply {
             border = JBUI.Borders.empty(6, 6, 4, 6)
             val buttons = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
@@ -120,10 +131,10 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
         val detailGrid = JPanel(GridLayout(4, 1, 0, 6)).apply {
             border = JBUI.Borders.empty(4, 6, 6, 6)
-            add(titledBox("Input (editable)", inputArea))
-            add(titledBox("Expected Output (editable)", expectedArea))
-            add(titledBox("Actual Output", actualArea))
-            add(titledBox("Stderr / Compile Output", stderrArea))
+            add(titledBox(inputTitleLabel, inputArea))
+            add(titledBox(expectedTitleLabel, expectedArea))
+            add(titledBox(actualTitleLabel, actualArea))
+            add(titledBox(stderrTitleLabel, stderrArea))
         }
 
         val splitter = JBSplitter(false, 0.36f).apply {
@@ -154,6 +165,43 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
         add(toolbar, BorderLayout.NORTH)
         add(splitter, BorderLayout.CENTER)
+
+        applyLocale(currentLang)
+    }
+
+    fun applyLocale(lang: AojDisplayLanguage) {
+        currentLang = lang
+        runAllButton.text = AojBundle.t(lang, "test.btn.runAll")
+        runSelectedButton.text = AojBundle.t(lang, "test.btn.runSelected")
+        fetchButton.text = AojBundle.t(lang, "test.btn.fetch")
+        addCustomButton.text = AojBundle.t(lang, "test.btn.addCustom")
+        deleteButton.text = AojBundle.t(lang, "test.btn.delete")
+        diffButton.text = AojBundle.t(lang, "test.btn.diff")
+
+        inputTitleLabel.text = AojBundle.t(lang, "test.box.input")
+        expectedTitleLabel.text = AojBundle.t(lang, "test.box.expected")
+        actualTitleLabel.text = AojBundle.t(lang, "test.box.actual")
+        stderrTitleLabel.text = AojBundle.t(lang, "test.box.stderr")
+
+        if (currentProblem == null) {
+            summaryLabel.text = AojBundle.t(lang, "test.status.initial")
+        }
+
+        val prevSelected = table.selectedRow
+        tableModel.fireTableStructureChanged()
+        configureColumnWidths()
+        if (prevSelected in rows.indices) {
+            table.setRowSelectionInterval(prevSelected, prevSelected)
+        }
+    }
+
+    private fun configureColumnWidths() {
+        if (table.columnModel.columnCount >= 4) {
+            table.columnModel.getColumn(0).preferredWidth = 36
+            table.columnModel.getColumn(1).preferredWidth = 72
+            table.columnModel.getColumn(2).preferredWidth = 58
+            table.columnModel.getColumn(3).preferredWidth = 68
+        }
     }
 
     fun setProblem(problem: AojProblemRef, htmlFallback: String? = null) {
@@ -183,7 +231,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
     private fun fetchSamples(problem: AojProblemRef, fallbackHtml: String?, forceRefresh: Boolean) {
         val targetId = problem.problemId.ifBlank { problem.effectiveProblemId }
-        summaryLabel.text = "Fetching sample test cases for $targetId..."
+        summaryLabel.text = AojBundle.t(currentLang, "test.status.fetching", targetId)
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
                 val samples = api.getSampleTestCases(targetId, fallbackHtml = fallbackHtml, forceRefresh = forceRefresh)
@@ -207,15 +255,15 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
                     tableModel.fireTableDataChanged()
                     if (rows.isNotEmpty()) {
                         table.setRowSelectionInterval(0, 0)
-                        summaryLabel.text = "Loaded ${samples.size} sample(s) for $targetId."
+                        summaryLabel.text = AojBundle.t(currentLang, "test.status.loaded", samples.size, targetId)
                     } else {
                         clearEditors()
-                        summaryLabel.text = "No sample cases found for $targetId. You can add custom cases with '+ Custom'."
+                        summaryLabel.text = AojBundle.t(currentLang, "test.status.empty", targetId)
                     }
                 }
             } catch (e: Exception) {
                 ApplicationManager.getApplication().invokeLater {
-                    summaryLabel.text = "Failed to fetch samples: ${e.message}"
+                    summaryLabel.text = AojBundle.t(currentLang, "test.status.fetchFailed", e.message ?: "")
                 }
             }
         }
@@ -257,7 +305,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
             val idx = table.selectedRow
             if (idx !in rows.indices) {
                 running.set(false)
-                summaryLabel.text = "Select a test case first."
+                summaryLabel.text = AojBundle.t(currentLang, "test.status.selectFirst")
                 return
             }
             listOf(idx)
@@ -267,7 +315,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
 
         if (targetIndices.isEmpty()) {
             running.set(false)
-            summaryLabel.text = "No test cases to run. Fetch samples or click '+ Custom'."
+            summaryLabel.text = AojBundle.t(currentLang, "test.status.noCases")
             return
         }
 
@@ -289,14 +337,14 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
             table.setRowSelectionInterval(previousSelected, previousSelected)
         }
         setButtonsEnabled(false)
-        summaryLabel.text = "Building & running ${selectedSamples.size} case(s)..."
+        summaryLabel.text = AojBundle.t(currentLang, "test.status.running", selectedSamples.size)
 
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
                 val activeFile = ProblemWorkspaceService.getInstance(project).getActiveSolutionFile(currentProblem)
                 if (activeFile == null) {
                     ApplicationManager.getApplication().invokeLater {
-                        summaryLabel.text = "No open solution file. Open or create a code file first."
+                        summaryLabel.text = AojBundle.t(currentLang, "test.status.noFile")
                         setButtonsEnabled(true)
                         running.set(false)
                     }
@@ -335,9 +383,16 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
                     val passed = summary.results.count { it.verdict == LocalVerdict.AC }
                     val fileName = activeFile.path.fileName.toString()
                     summaryLabel.text = if (!summary.compileSuccess) {
-                        "Compile Error ($fileName, ${summary.compileElapsedMs} ms)"
+                        AojBundle.t(currentLang, "test.status.compileError", fileName, summary.compileElapsedMs)
                     } else {
-                        "$passed / ${summary.results.size} Passed ($fileName, compile ${summary.compileElapsedMs} ms)"
+                        AojBundle.t(
+                            currentLang,
+                            "test.status.summary",
+                            passed,
+                            summary.results.size,
+                            fileName,
+                            summary.compileElapsedMs,
+                        )
                     }
                     if (table.selectedRow !in rows.indices && rows.isNotEmpty()) {
                         table.setRowSelectionInterval(0, 0)
@@ -350,7 +405,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
                 }
             } catch (e: Exception) {
                 ApplicationManager.getApplication().invokeLater {
-                    summaryLabel.text = "Execution error: ${e.message}"
+                    summaryLabel.text = AojBundle.t(currentLang, "test.status.execError", e.message ?: "")
                     setButtonsEnabled(true)
                     running.set(false)
                 }
@@ -366,11 +421,11 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         val actual = row.result?.actualOutput ?: ""
         val factory = DiffContentFactory.getInstance()
         val request = SimpleDiffRequest(
-            "AOJ Case #${row.serial}: Expected vs Actual",
+            AojBundle.t(currentLang, "test.diff.title", row.serial),
             factory.create(project, expected),
             factory.create(project, actual),
-            "Expected Output",
-            "Actual Output",
+            AojBundle.t(currentLang, "test.diff.expected"),
+            AojBundle.t(currentLang, "test.diff.actual"),
         )
         DiffManager.getInstance().showDiff(project, request)
     }
@@ -435,9 +490,9 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         deleteButton.isEnabled = enabled
     }
 
-    private fun titledBox(title: String, area: JBTextArea): JPanel =
+    private fun titledBox(titleLabel: JBLabel, area: JBTextArea): JPanel =
         JPanel(BorderLayout(0, 2)).apply {
-            add(JBLabel(title), BorderLayout.NORTH)
+            add(titleLabel, BorderLayout.NORTH)
             add(JBScrollPane(area), BorderLayout.CENTER)
         }
 

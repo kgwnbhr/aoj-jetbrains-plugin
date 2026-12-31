@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-beta.6] - 2026-12-31
+
+### Added
+- **Live UI localization (日本語 / English)**: All Tool Window tabs, buttons, dropdowns, table headers, dialogs, status messages, and settings labels now switch immediately according to the configured display language (`AojBundle.properties` / `AojBundle_ja.properties`).
+- Added a Quick Start guide to `README.md` and refreshed UI screenshots to reflect localized Japanese labels.
+
 ## [0.1.0-beta.5] - 2026-12-31
 
 ### Improved

@@ -1,5 +1,6 @@
 package com.github.kgwnbhr.aoj.ui
 
+import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojApiService
 import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojProblemDescription
@@ -31,10 +32,10 @@ class ProblemViewerPanel(
     private var currentProblem: AojProblemRef? = null
     private var displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
 
-    private val titleLabel = JBLabel("Select a problem from Browse tab.")
-    private val createCodeButton = JButton("Open / Create Code").apply { isEnabled = false }
-    private val openWebButton = JButton("Open in Browser").apply { isEnabled = false }
-    private val reloadButton = JButton("Reload").apply { isEnabled = false }
+    private val titleLabel = JBLabel()
+    private val createCodeButton = JButton().apply { isEnabled = false }
+    private val openWebButton = JButton().apply { isEnabled = false }
+    private val reloadButton = JButton().apply { isEnabled = false }
 
     private val jcefView: HtmlViewHandle? = JcefHtmlViewFactory.tryCreate(this)
 
@@ -82,13 +83,28 @@ class ProblemViewerPanel(
             add(JBScrollPane(fallbackPane!!), BorderLayout.CENTER)
         }
 
-        renderPlaceholder("Select a problem in the Browse tab to view its statement.")
+        applyLocaleTexts(displayLanguage)
+        renderPlaceholder(AojBundle.t(displayLanguage, "viewer.placeholder.body"))
     }
 
     fun setDisplayLanguage(language: AojDisplayLanguage) {
-        if (displayLanguage == language) return
+        val changed = displayLanguage != language
         displayLanguage = language
-        currentProblem?.let { loadProblem(it, forceRefresh = false) }
+        applyLocaleTexts(language)
+        if (currentProblem == null) {
+            renderPlaceholder(AojBundle.t(language, "viewer.placeholder.body"))
+        } else if (changed) {
+            currentProblem?.let { loadProblem(it, forceRefresh = false) }
+        }
+    }
+
+    private fun applyLocaleTexts(language: AojDisplayLanguage) {
+        createCodeButton.text = AojBundle.t(language, "viewer.btn.openCode")
+        openWebButton.text = AojBundle.t(language, "viewer.btn.openWeb")
+        reloadButton.text = AojBundle.t(language, "viewer.btn.reload")
+        if (currentProblem == null) {
+            titleLabel.text = AojBundle.t(language, "viewer.placeholder.initial")
+        }
     }
 
     fun loadProblem(problem: AojProblemRef, forceRefresh: Boolean = false) {
@@ -98,9 +114,9 @@ class ProblemViewerPanel(
         openWebButton.isEnabled = true
         reloadButton.isEnabled = true
 
-        renderPlaceholder("Loading problem statement for ${problem.effectiveProblemId}...")
-
         val lang = displayLanguage
+        renderPlaceholder(AojBundle.t(lang, "viewer.placeholder.loading", problem.effectiveProblemId))
+
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
                 val desc = if (!problem.arenaId.isNullOrBlank() && !problem.arenaProblemId.isNullOrBlank() && problem.problemId.isBlank()) {
@@ -128,7 +144,7 @@ class ProblemViewerPanel(
                 }
             } catch (e: Exception) {
                 ApplicationManager.getApplication().invokeLater {
-                    renderPlaceholder("Failed to load problem statement: ${e.message ?: e.javaClass.simpleName}")
+                    renderPlaceholder(AojBundle.t(displayLanguage, "viewer.placeholder.failed", e.message ?: e.javaClass.simpleName))
                 }
             }
         }

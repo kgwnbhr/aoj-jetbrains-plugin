@@ -1,5 +1,6 @@
 package com.github.kgwnbhr.aoj.ui
 
+import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojApiService
 import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojProblemRef
@@ -30,18 +31,20 @@ class AojMainPanel(
 ) : JBPanel<AojMainPanel>(BorderLayout()), Disposable {
 
     private var selectedProblem: AojProblemRef? = null
+    private var currentLang: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
+    private var syncingLangCombo = false
 
-    private val authStatusLabel = JBLabel("Not logged in")
-    private val authButton = JButton("Log In")
+    private val authStatusLabel = JBLabel()
+    private val authButton = JButton()
     private val displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray()).apply {
-        selectedItem = AojSettingsState.getInstance().displayLanguage()
+        selectedItem = currentLang
     }
-    private val settingsButton = JButton("Settings")
+    private val settingsButton = JButton()
 
-    private val activeProblemLabel = JBLabel("No problem selected")
-    private val openCodeButton = JButton("Open / Create Code").apply { isEnabled = false }
-    private val runSamplesButton = JButton("Run Samples").apply { isEnabled = false }
-    private val submitQuickButton = JButton("Submit").apply { isEnabled = false }
+    private val activeProblemLabel = JBLabel()
+    private val openCodeButton = JButton().apply { isEnabled = false }
+    private val runSamplesButton = JButton().apply { isEnabled = false }
+    private val submitQuickButton = JButton().apply { isEnabled = false }
 
     private val tabs = JBTabbedPane()
 
@@ -55,6 +58,12 @@ class AojMainPanel(
             updateAuthUi(user)
             browserPanel.refreshAfterAuthOrAc()
             submissionPanel.refreshHistory()
+        }
+    }
+
+    private val languageListener: (AojDisplayLanguage) -> Unit = { lang ->
+        ApplicationManager.getApplication().invokeLater {
+            applyLocale(lang)
         }
     }
 
@@ -106,20 +115,20 @@ class AojMainPanel(
             add(quickRow, BorderLayout.SOUTH)
         }
 
-        tabs.addTab("Browse", browserPanel)
-        tabs.addTab("Problem", viewerPanel)
-        tabs.addTab("Test", testRunnerPanel)
-        tabs.addTab("Submit", submissionPanel)
+        tabs.addTab(AojBundle.t(currentLang, "main.tab.browse"), browserPanel)
+        tabs.addTab(AojBundle.t(currentLang, "main.tab.problem"), viewerPanel)
+        tabs.addTab(AojBundle.t(currentLang, "main.tab.test"), testRunnerPanel)
+        tabs.addTab(AojBundle.t(currentLang, "main.tab.submit"), submissionPanel)
 
         authButton.addActionListener {
             if (AojAuthService.getInstance().isLoggedIn()) {
                 val res = Messages.showYesNoCancelDialog(
                     project,
-                    "Log out from AOJ? Choose 'Log Out & Forget' to also remove saved credentials from PasswordSafe.",
-                    "Log Out from AOJ",
-                    "Log Out",
-                    "Log Out & Forget",
-                    "Cancel",
+                    AojBundle.t(currentLang, "main.logout.message"),
+                    AojBundle.t(currentLang, "main.logout.title"),
+                    AojBundle.t(currentLang, "main.logout.confirm"),
+                    AojBundle.t(currentLang, "main.logout.forget"),
+                    AojBundle.t(currentLang, "main.logout.cancel"),
                     Messages.getQuestionIcon(),
                 )
                 if (res == Messages.YES || res == Messages.NO) {
@@ -134,10 +143,9 @@ class AojMainPanel(
         }
 
         displayLangCombo.addActionListener {
+            if (syncingLangCombo) return@addActionListener
             val lang = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
-            AojSettingsState.getInstance().displayLanguageCode = lang.code
-            browserPanel.setDisplayLanguage(lang)
-            viewerPanel.setDisplayLanguage(lang)
+            AojSettingsState.getInstance().setDisplayLanguageAndNotify(lang)
         }
 
         settingsButton.addActionListener {
@@ -158,7 +166,8 @@ class AojMainPanel(
         add(tabs, BorderLayout.CENTER)
 
         AojApiService.getInstance().addAuthListener(authListener)
-        updateAuthUi(AojAuthService.getInstance().currentUser)
+        AojSettingsState.getInstance().addDisplayLanguageListener(languageListener)
+        applyLocale(currentLang)
 
         // Quietly restore saved session if user previously opted to save credentials in PasswordSafe
         if (!AojAuthService.getInstance().isLoggedIn()) {
@@ -166,6 +175,41 @@ class AojMainPanel(
                 AojAuthService.getInstance().tryRestoreSession()
             }
         }
+    }
+
+    fun applyLocale(lang: AojDisplayLanguage) {
+        currentLang = lang
+        syncingLangCombo = true
+        try {
+            if (displayLangCombo.selectedItem != lang) {
+                displayLangCombo.selectedItem = lang
+            }
+        } finally {
+            syncingLangCombo = false
+        }
+
+        settingsButton.text = AojBundle.t(lang, "main.btn.settings")
+        openCodeButton.text = AojBundle.t(lang, "main.btn.openCode")
+        runSamplesButton.text = AojBundle.t(lang, "main.btn.runSamples")
+        submitQuickButton.text = AojBundle.t(lang, "main.btn.submit")
+
+        tabs.setTitleAt(0, AojBundle.t(lang, "main.tab.browse"))
+        tabs.setTitleAt(1, AojBundle.t(lang, "main.tab.problem"))
+        tabs.setTitleAt(2, AojBundle.t(lang, "main.tab.test"))
+        tabs.setTitleAt(3, AojBundle.t(lang, "main.tab.submit"))
+
+        if (selectedProblem == null) {
+            activeProblemLabel.text = AojBundle.t(lang, "main.problem.none")
+        }
+        updateAuthUi(AojAuthService.getInstance().currentUser)
+
+        browserPanel.setDisplayLanguage(lang)
+        viewerPanel.setDisplayLanguage(lang)
+        testRunnerPanel.applyLocale(lang)
+        submissionPanel.applyLocale(lang)
+
+        revalidate()
+        repaint()
     }
 
     fun triggerRunSamplesFromAction() {
@@ -202,8 +246,8 @@ class AojMainPanel(
                 ApplicationManager.getApplication().invokeLater {
                     Messages.showErrorDialog(
                         project,
-                        "Failed to create or open solution file: ${e.message}",
-                        "AOJ Companion",
+                        AojBundle.t(currentLang, "main.error.openCode", e.message ?: e.javaClass.simpleName),
+                        AojBundle.message("settings.displayName"),
                     )
                 }
             }
@@ -217,15 +261,16 @@ class AojMainPanel(
 
     private fun updateAuthUi(user: AojUser?) {
         if (user != null) {
-            authStatusLabel.text = "AOJ: ${user.id}"
-            authButton.text = "Log Out"
+            authStatusLabel.text = AojBundle.t(currentLang, "main.auth.loggedIn", user.id)
+            authButton.text = AojBundle.t(currentLang, "main.btn.logout")
         } else {
-            authStatusLabel.text = "AOJ: Not logged in"
-            authButton.text = "Log In"
+            authStatusLabel.text = AojBundle.t(currentLang, "main.auth.loggedOut")
+            authButton.text = AojBundle.t(currentLang, "main.btn.login")
         }
     }
 
     override fun dispose() {
         AojApiService.getInstance().removeAuthListener(authListener)
+        AojSettingsState.getInstance().removeDisplayLanguageListener(languageListener)
     }
 }

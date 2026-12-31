@@ -1,5 +1,6 @@
 package com.github.kgwnbhr.aoj.ui
 
+import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojUser
 import com.github.kgwnbhr.aoj.auth.AojAuthService
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
@@ -19,9 +20,10 @@ import java.awt.Color
 import javax.swing.JComponent
 
 class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
+    private val lang = AojSettingsState.getInstance().displayLanguage()
     private val userIdField = JBTextField(24)
     private val passwordField = JBPasswordField().apply { columns = 24 }
-    private val rememberCheck = JBCheckBox("Save credentials securely in IDE PasswordSafe", true)
+    private val rememberCheck = JBCheckBox(AojBundle.t(lang, "login.check.remember"), true)
     private val statusLabel = JBLabel(" ")
 
     private val errorColor = JBColor(Color(0xD9, 0x38, 0x3A), Color(0xF7, 0x54, 0x64))
@@ -30,8 +32,8 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
         private set
 
     init {
-        title = "Log in to Aizu Online Judge"
-        setOKButtonText("Log In")
+        title = AojBundle.t(lang, "login.title")
+        setOKButtonText(AojBundle.t(lang, "login.btn.ok"))
         val savedUser = AojSettingsState.getInstance().savedUsername
         if (savedUser.isNotBlank()) {
             userIdField.text = savedUser
@@ -40,13 +42,10 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
     }
 
     override fun createCenterPanel(): JComponent {
-        val note = JBLabel(
-            "<html><small>Uses HTTPS session authentication against AOJ API.<br/>" +
-                "Passwords are never stored in project files.</small></html>",
-        )
+        val note = JBLabel(AojBundle.t(lang, "login.note"))
         return FormBuilder.createFormBuilder()
-            .addLabeledComponent("AOJ User ID:", userIdField)
-            .addLabeledComponent("Password:", passwordField)
+            .addLabeledComponent(AojBundle.t(lang, "login.label.userId"), userIdField)
+            .addLabeledComponent(AojBundle.t(lang, "login.label.password"), passwordField)
             .addComponent(rememberCheck)
             .addComponent(note)
             .addComponent(statusLabel)
@@ -60,10 +59,10 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
 
     override fun doValidate(): ValidationInfo? {
         if (userIdField.text.trim().isEmpty()) {
-            return ValidationInfo("Please enter your AOJ User ID.", userIdField)
+            return ValidationInfo(AojBundle.t(lang, "login.validate.userId"), userIdField)
         }
         if (passwordField.password.isEmpty()) {
-            return ValidationInfo("Please enter your password.", passwordField)
+            return ValidationInfo(AojBundle.t(lang, "login.validate.password"), passwordField)
         }
         return null
     }
@@ -78,7 +77,7 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
         userIdField.isEnabled = false
         passwordField.isEnabled = false
         statusLabel.foreground = JBColor.GRAY
-        statusLabel.text = "Authenticating..."
+        statusLabel.text = AojBundle.t(lang, "login.status.authenticating")
 
         ApplicationManager.getApplication().executeOnPooledThread {
             try {
@@ -90,7 +89,7 @@ class AojLoginDialog(project: Project?) : DialogWrapper(project, true) {
                 }, modality)
             } catch (e: Throwable) {
                 val msg = e.message?.takeIf { it.isNotBlank() }
-                    ?: "Login failed. Please check your User ID and password."
+                    ?: AojBundle.t(lang, "login.error.failed")
                 ApplicationManager.getApplication().invokeLater({
                     if (!isShowing) return@invokeLater
                     isOKActionEnabled = true

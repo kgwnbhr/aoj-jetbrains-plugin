@@ -1,5 +1,6 @@
 package com.github.kgwnbhr.aoj.ui
 
+import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojApiService
 import com.github.kgwnbhr.aoj.api.AojArena
 import com.github.kgwnbhr.aoj.api.AojChallengeLargeCl
@@ -32,23 +33,33 @@ import javax.swing.event.TreeWillExpandListener
 import javax.swing.tree.DefaultMutableTreeNode
 import javax.swing.tree.DefaultTreeModel
 
-enum class BrowserMode(val label: String) {
-    COURSES("Courses"),
-    CHALLENGES("Challenges"),
-    ARENA("Arena (Contests)"),
-    SEARCH("Search / Volumes"),
+enum class BrowserMode(private val key: String) {
+    COURSES("browser.mode.courses"),
+    CHALLENGES("browser.mode.challenges"),
+    ARENA("browser.mode.arena"),
+    SEARCH("browser.mode.search"),
     ;
 
-    override fun toString(): String = label
+    override fun toString(): String = AojBundle.t(key)
 }
 
-enum class StatusFilter(val label: String) {
-    ALL("All"),
-    UNSOLVED("Unsolved"),
-    SOLVED("Solved"),
+enum class StatusFilter(private val key: String) {
+    ALL("browser.filter.all"),
+    UNSOLVED("browser.filter.unsolved"),
+    SOLVED("browser.filter.solved"),
     ;
 
-    override fun toString(): String = label
+    override fun toString(): String = AojBundle.t(key)
+}
+
+enum class ArenaStateFilter(val apiState: String?, private val key: String) {
+    ALL(null, "browser.arenaState.all"),
+    RUNNING("Running", "browser.arenaState.running"),
+    WAITING("Waiting", "browser.arenaState.waiting"),
+    ENDED("Ended", "browser.arenaState.ended"),
+    ;
+
+    override fun toString(): String = AojBundle.t(key)
 }
 
 class ProblemBrowserPanel(
@@ -60,29 +71,26 @@ class ProblemBrowserPanel(
 
     private val modeCombo = ComboBox(BrowserMode.entries.toTypedArray())
     private val statusFilterCombo = ComboBox(StatusFilter.entries.toTypedArray())
-    private val refreshButton = JButton("Refresh")
+    private val refreshButton = JButton()
 
     private val secondaryBar = JPanel(BorderLayout(6, 0))
-    private val searchField = JBTextField().apply {
-        emptyText.text = "Problem ID (e.g. ITP1_1_B, 0001) or title keyword"
-    }
-    private val searchButton = JButton("Search")
+    private val searchField = JBTextField()
+    private val searchButton = JButton()
+    private val orBrowseLabel = JBLabel()
     private val volumeCombo = ComboBox((0..36).map { "Volume $it" }.toTypedArray())
-    private val loadVolumeButton = JButton("Load")
+    private val loadVolumeButton = JButton()
 
-    private val arenaIdField = JBTextField().apply {
-        emptyText.text = "Arena ID (e.g. ICPC_2026_yokohama_virtual)"
-    }
-    private val loadArenaButton = JButton("Open Arena")
-    private val arenaStateCombo = ComboBox(arrayOf("All States", "Running", "Waiting", "Ended"))
+    private val arenaIdField = JBTextField()
+    private val loadArenaButton = JButton()
+    private val arenaStateLabel = JBLabel()
+    private val arenaStateCombo = ComboBox(ArenaStateFilter.entries.toTypedArray())
 
-    private val statusLabel = JBLabel("Select a mode or click Refresh to browse AOJ.")
+    private val statusLabel = JBLabel()
 
     private val rootNode = DefaultMutableTreeNode("AOJ")
     private val treeModel = DefaultTreeModel(rootNode)
     private val tree = Tree(treeModel)
 
-    // Cached course problem summaries for solved status & limits
     private val courseProblemCache = mutableMapOf<String, Map<String, AojProblemSummary>>()
 
     sealed class NodeData {
@@ -240,13 +248,34 @@ class ProblemBrowserPanel(
         add(JBScrollPane(tree), BorderLayout.CENTER)
         add(footer, BorderLayout.SOUTH)
 
+        applyLocaleTexts(displayLanguage)
         updateSecondaryBar()
         loadCurrentMode(forceRefresh = false)
     }
 
     fun setDisplayLanguage(lang: AojDisplayLanguage) {
         displayLanguage = lang
+        applyLocaleTexts(lang)
         tree.repaint()
+    }
+
+    private fun applyLocaleTexts(lang: AojDisplayLanguage) {
+        refreshButton.text = AojBundle.t(lang, "browser.btn.refresh")
+        searchButton.text = AojBundle.t(lang, "browser.btn.search")
+        orBrowseLabel.text = AojBundle.t(lang, "browser.label.orBrowse")
+        loadVolumeButton.text = AojBundle.t(lang, "browser.btn.load")
+        loadArenaButton.text = AojBundle.t(lang, "browser.btn.openArena")
+        arenaStateLabel.text = AojBundle.t(lang, "browser.label.state")
+        searchField.emptyText.text = AojBundle.t(lang, "browser.hint.search")
+        arenaIdField.emptyText.text = AojBundle.t(lang, "browser.hint.arenaId")
+        if (statusLabel.text.isNullOrBlank()) {
+            statusLabel.text = AojBundle.t(lang, "browser.status.initial")
+        }
+        modeCombo.repaint()
+        statusFilterCombo.repaint()
+        arenaStateCombo.repaint()
+        revalidate()
+        repaint()
     }
 
     fun refreshAfterAuthOrAc() {
@@ -263,7 +292,7 @@ class ProblemBrowserPanel(
                     add(searchButton, BorderLayout.EAST)
                 }
                 val volRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-                    add(JBLabel("Or browse:"))
+                    add(orBrowseLabel)
                     add(volumeCombo)
                     add(loadVolumeButton)
                 }
@@ -276,7 +305,7 @@ class ProblemBrowserPanel(
                     add(loadArenaButton, BorderLayout.EAST)
                 }
                 val filterRow = JPanel(FlowLayout(FlowLayout.LEFT, 4, 2)).apply {
-                    add(JBLabel("State:"))
+                    add(arenaStateLabel)
                     add(arenaStateCombo)
                 }
                 secondaryBar.add(arenaRow, BorderLayout.NORTH)
@@ -297,33 +326,33 @@ class ProblemBrowserPanel(
                 if (searchField.text.isNotBlank()) {
                     runSearch()
                 } else {
-                    setTreeMessage("Enter a problem ID / keyword above, or choose a Volume.")
+                    setTreeMessage(AojBundle.t(displayLanguage, "browser.msg.searchHint"))
                 }
             }
         }
     }
 
     private fun loadCourses(forceRefresh: Boolean) {
-        setTreeMessage("Loading AOJ courses...")
-        statusLabel.text = "Fetching courses..."
+        setTreeMessage(AojBundle.t(displayLanguage, "browser.msg.loadingCourses"))
+        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingCourses")
         runAsync(
             work = { api.getCourses(forceRefresh) },
             onSuccess = { courses ->
                 rootNode.removeAllChildren()
                 for (course in courses) {
                     val node = DefaultMutableTreeNode(NodeData.CourseNode(course))
-                    node.add(DefaultMutableTreeNode(NodeData.Message("Loading topics...")))
+                    node.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.loadingTopics"))))
                     rootNode.add(node)
                 }
                 treeModel.reload()
-                statusLabel.text = "Loaded ${courses.size} courses. Double-click a problem to open/create code."
+                statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadedCourses", courses.size)
             },
         )
     }
 
     private fun loadChallenges(forceRefresh: Boolean) {
-        setTreeMessage("Loading AOJ challenges...")
-        statusLabel.text = "Fetching challenges..."
+        setTreeMessage(AojBundle.t(displayLanguage, "browser.msg.loadingChallenges"))
+        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingChallenges")
         runAsync(
             work = { api.getChallenges(forceRefresh) },
             onSuccess = { largeCls ->
@@ -332,41 +361,45 @@ class ProblemBrowserPanel(
                     val largeNode = DefaultMutableTreeNode(NodeData.LargeClNode(large))
                     for (mid in large.middleCls) {
                         val midNode = DefaultMutableTreeNode(NodeData.MiddleClNode(large.id, mid))
-                        midNode.add(DefaultMutableTreeNode(NodeData.Message("Loading contests...")))
+                        midNode.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.loadingContests"))))
                         largeNode.add(midNode)
                     }
                     rootNode.add(largeNode)
                 }
                 treeModel.reload()
-                statusLabel.text = "Loaded ${largeCls.size} challenge categories."
+                statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadedChallenges", largeCls.size)
             },
         )
     }
 
     private fun loadArenas(forceRefresh: Boolean) {
-        setTreeMessage("Loading AOJ arenas...")
-        statusLabel.text = "Fetching recent arenas..."
-        val stateFilter = arenaStateCombo.selectedItem?.toString() ?: "All States"
+        setTreeMessage(AojBundle.t(displayLanguage, "browser.msg.loadingArenas"))
+        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingArenas")
+        val stateFilter = arenaStateCombo.selectedItem as? ArenaStateFilter ?: ArenaStateFilter.ALL
         runAsync(
             work = { api.getArenas(page = 0, size = 40, forceRefresh = forceRefresh) },
             onSuccess = { arenas ->
-                val filtered = if (stateFilter == "All States") {
+                val filtered = if (stateFilter.apiState == null) {
                     arenas
                 } else {
-                    arenas.filter { it.validState.equals(stateFilter, ignoreCase = true) }
+                    arenas.filter { it.validState.equals(stateFilter.apiState, ignoreCase = true) }
                 }
                 rootNode.removeAllChildren()
                 if (filtered.isEmpty()) {
-                    rootNode.add(DefaultMutableTreeNode(NodeData.Message("No arenas matched ($stateFilter). Enter an Arena ID directly above.")))
+                    rootNode.add(
+                        DefaultMutableTreeNode(
+                            NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.noArenas", stateFilter.toString())),
+                        ),
+                    )
                 } else {
                     for (arena in filtered) {
                         val node = DefaultMutableTreeNode(NodeData.ArenaNode(arena))
-                        node.add(DefaultMutableTreeNode(NodeData.Message("Loading arena problems...")))
+                        node.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.loadingArenaProblems"))))
                         rootNode.add(node)
                     }
                 }
                 treeModel.reload()
-                statusLabel.text = "Loaded ${filtered.size} arenas."
+                statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadedArenas", filtered.size)
             },
         )
     }
@@ -374,8 +407,8 @@ class ProblemBrowserPanel(
     private fun openDirectArena() {
         val arenaId = arenaIdField.text.trim()
         if (arenaId.isEmpty()) return
-        setTreeMessage("Loading arena '$arenaId'...")
-        statusLabel.text = "Fetching arena $arenaId..."
+        setTreeMessage(AojBundle.t(displayLanguage, "browser.status.loadingArenaDirect", arenaId))
+        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingArenaDirect", arenaId)
         runAsync(
             work = { api.getArenaProblems(arenaId, forceRefresh = true) },
             onSuccess = { problems ->
@@ -398,7 +431,7 @@ class ProblemBrowserPanel(
                 rootNode.add(arenaNode)
                 treeModel.reload()
                 tree.expandRow(0)
-                statusLabel.text = "Loaded ${problems.size} problems for arena '$arenaId'."
+                statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadedArenaDirect", problems.size, arenaId)
             },
         )
     }
@@ -406,8 +439,8 @@ class ProblemBrowserPanel(
     private fun runSearch() {
         val query = searchField.text.trim()
         if (query.isEmpty()) return
-        setTreeMessage("Searching '$query'...")
-        statusLabel.text = "Searching AOJ problems..."
+        setTreeMessage(AojBundle.t(displayLanguage, "browser.status.searching"))
+        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.searching")
         runAsync(
             work = {
                 val byId = runCatching { api.searchProblemsById(query) }.getOrDefault(emptyList())
@@ -418,7 +451,11 @@ class ProblemBrowserPanel(
                 val filtered = applyStatusFilter(results)
                 rootNode.removeAllChildren()
                 if (filtered.isEmpty()) {
-                    rootNode.add(DefaultMutableTreeNode(NodeData.Message("No problems found for '$query'.")))
+                    rootNode.add(
+                        DefaultMutableTreeNode(
+                            NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.noProblemsFound", query)),
+                        ),
+                    )
                 } else {
                     for (p in filtered) {
                         val ref = AojProblemRef(
@@ -433,15 +470,15 @@ class ProblemBrowserPanel(
                     }
                 }
                 treeModel.reload()
-                statusLabel.text = "Found ${filtered.size} problems."
+                statusLabel.text = AojBundle.t(displayLanguage, "browser.status.foundProblems", filtered.size)
             },
         )
     }
 
     private fun loadSelectedVolume() {
         val vol = volumeCombo.selectedIndex.coerceAtLeast(0)
-        setTreeMessage("Loading Volume $vol...")
-        statusLabel.text = "Fetching Volume $vol..."
+        setTreeMessage(AojBundle.t(displayLanguage, "browser.status.loadingVolume", vol))
+        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingVolume", vol)
         runAsync(
             work = { api.getVolumeProblems(vol) },
             onSuccess = { resp ->
@@ -459,7 +496,14 @@ class ProblemBrowserPanel(
                     rootNode.add(DefaultMutableTreeNode(NodeData.ProblemNode(ref)))
                 }
                 treeModel.reload()
-                statusLabel.text = "Volume $vol: ${resp.numberOfSolved}/${resp.numberOfProblems} solved (${filtered.size} shown)."
+                statusLabel.text = AojBundle.t(
+                    displayLanguage,
+                    "browser.status.loadedVolume",
+                    vol,
+                    resp.numberOfSolved,
+                    resp.numberOfProblems,
+                    filtered.size,
+                )
             },
         )
     }
@@ -483,16 +527,16 @@ class ProblemBrowserPanel(
                         node.removeAllChildren()
                         for (topic in topics) {
                             val topicNode = DefaultMutableTreeNode(NodeData.TopicNode(courseId, topic))
-                            topicNode.add(DefaultMutableTreeNode(NodeData.Message("Loading problems...")))
+                            topicNode.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.loadingProblems"))))
                             node.add(topicNode)
                         }
                         treeModel.nodeStructureChanged(node)
                         val solvedInfo = meta?.let { " (${it.numberOfSolved}/${it.numberOfProblems} AC)" }.orEmpty()
-                        statusLabel.text = "Loaded ${topics.size} topics for $courseId$solvedInfo."
+                        statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadedTopics", topics.size, courseId, solvedInfo)
                     },
                     onError = {
                         data.loaded = false
-                        setChildMessage(node, "Failed to load: ${it.message}")
+                        setChildMessage(node, AojBundle.t(displayLanguage, "browser.msg.loadFailed", it.message ?: ""))
                     },
                 )
             }
@@ -522,13 +566,13 @@ class ProblemBrowserPanel(
                             added++
                         }
                         if (added == 0) {
-                            node.add(DefaultMutableTreeNode(NodeData.Message("No problems match current filter.")))
+                            node.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.noFilterMatch"))))
                         }
                         treeModel.nodeStructureChanged(node)
                     },
                     onError = {
                         data.loaded = false
-                        setChildMessage(node, "Failed to load: ${it.message}")
+                        setChildMessage(node, AojBundle.t(displayLanguage, "browser.msg.loadFailed", it.message ?: ""))
                     },
                 )
             }
@@ -563,13 +607,13 @@ class ProblemBrowserPanel(
                             }
                         }
                         if (node.childCount == 0) {
-                            node.add(DefaultMutableTreeNode(NodeData.Message("No contests match current filter.")))
+                            node.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.noContestMatch"))))
                         }
                         treeModel.nodeStructureChanged(node)
                     },
                     onError = {
                         data.loaded = false
-                        setChildMessage(node, "Failed to load: ${it.message}")
+                        setChildMessage(node, AojBundle.t(displayLanguage, "browser.msg.loadFailed", it.message ?: ""))
                     },
                 )
             }
@@ -582,7 +626,7 @@ class ProblemBrowserPanel(
                     onSuccess = { problems ->
                         node.removeAllChildren()
                         if (problems.isEmpty()) {
-                            node.add(DefaultMutableTreeNode(NodeData.Message("No problems visible in this arena.")))
+                            node.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.noArenaProblems"))))
                         } else {
                             for (p in problems.sortedBy { it.serial }) {
                                 val ref = AojProblemRef(
@@ -601,7 +645,7 @@ class ProblemBrowserPanel(
                     },
                     onError = {
                         data.loaded = false
-                        setChildMessage(node, "Failed to load arena problems: ${it.message}")
+                        setChildMessage(node, AojBundle.t(displayLanguage, "browser.msg.loadFailed", it.message ?: ""))
                     },
                 )
             }
@@ -646,11 +690,12 @@ class ProblemBrowserPanel(
                 ApplicationManager.getApplication().invokeLater { onSuccess(result) }
             } catch (e: Throwable) {
                 ApplicationManager.getApplication().invokeLater {
-                    statusLabel.text = "Error: ${e.message ?: e.javaClass.simpleName}"
+                    val errText = AojBundle.t(displayLanguage, "browser.msg.error", e.message ?: e.javaClass.simpleName)
+                    statusLabel.text = errText
                     if (onError != null) {
                         onError(e)
                     } else {
-                        setTreeMessage("Error: ${e.message ?: e.javaClass.simpleName}")
+                        setTreeMessage(errText)
                     }
                 }
             }

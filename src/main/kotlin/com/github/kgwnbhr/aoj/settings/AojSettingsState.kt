@@ -9,6 +9,7 @@ import com.intellij.openapi.components.Service
 import com.intellij.openapi.components.State
 import com.intellij.openapi.components.Storage
 import com.intellij.util.xmlb.XmlSerializerUtil
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * Application-level plugin settings.
@@ -33,6 +34,24 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
     var confirmBeforeSubmit: Boolean = true
     var savedUsername: String = ""
     var extraPathEntries: String = ""
+
+    @Transient
+    private val displayLanguageListeners = CopyOnWriteArrayList<(AojDisplayLanguage) -> Unit>()
+
+    fun addDisplayLanguageListener(listener: (AojDisplayLanguage) -> Unit) {
+        displayLanguageListeners.add(listener)
+    }
+
+    fun removeDisplayLanguageListener(listener: (AojDisplayLanguage) -> Unit) {
+        displayLanguageListeners.remove(listener)
+    }
+
+    fun setDisplayLanguageAndNotify(language: AojDisplayLanguage) {
+        if (displayLanguageCode != language.code) {
+            displayLanguageCode = language.code
+        }
+        displayLanguageListeners.forEach { it(language) }
+    }
 
     override fun getState(): AojSettingsState = this
 

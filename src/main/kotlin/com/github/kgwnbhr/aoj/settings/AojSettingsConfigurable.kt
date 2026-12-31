@@ -35,6 +35,17 @@ class AojSettingsConfigurable : SearchableConfigurable {
     private lateinit var confirmSubmitCheck: JBCheckBox
     private lateinit var templateArea: JBTextArea
 
+    private lateinit var displayLangLabel: JBLabel
+    private lateinit var defaultLangLabel: JBLabel
+    private lateinit var workspaceDirLabel: JBLabel
+    private lateinit var compileCmdLabel: JBLabel
+    private lateinit var runCmdLabel: JBLabel
+    private lateinit var extraPathLabel: JBLabel
+    private lateinit var floatToleranceLabel: JBLabel
+    private lateinit var templateLabel: JBLabel
+    private lateinit var templateHintLabel: JBLabel
+    private lateinit var resetTemplateBtn: JButton
+
     override fun getId(): String = "com.github.kgwnbhr.aoj.settings"
 
     override fun getDisplayName(): String = AojBundle.message("settings.displayName")
@@ -43,27 +54,29 @@ class AojSettingsConfigurable : SearchableConfigurable {
         displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray())
         languageCombo = ComboBox(LanguageProfiles.ALL.toTypedArray())
         workspaceDirField = JBTextField()
-        organizeByCategoryCheck = JBCheckBox("Organize files by course/category (e.g. aoj/ITP1/ITP1_1_B/main.go)")
-        autoCreateGoModCheck = JBCheckBox("Auto-create go.mod in project root when creating Go solutions")
-        compileCmdField = JBTextField().apply {
-            emptyText.text = "Leave blank to use preset (placeholders: {file}, {bin}, {dir}, {buildDir})"
-        }
-        runCmdField = JBTextField().apply {
-            emptyText.text = "Leave blank to use preset (placeholders: {file}, {bin}, {dir}, {buildDir})"
-        }
-        extraPathField = JBTextField().apply {
-            emptyText.text = "Optional extra PATH directories (e.g. /opt/homebrew/bin:/usr/local/go/bin)"
-        }
-        ignoreWhitespaceCheck = JBCheckBox("Ignore trailing whitespace and line-ending differences")
-        floatToleranceField = JBTextField().apply {
-            emptyText.text = "Optional float tolerance (e.g. 1e-6; blank = exact token match)"
-        }
-        confirmSubmitCheck = JBCheckBox("Ask for confirmation before submitting code to AOJ")
+        organizeByCategoryCheck = JBCheckBox()
+        autoCreateGoModCheck = JBCheckBox()
+        compileCmdField = JBTextField()
+        runCmdField = JBTextField()
+        extraPathField = JBTextField()
+        ignoreWhitespaceCheck = JBCheckBox()
+        floatToleranceField = JBTextField()
+        confirmSubmitCheck = JBCheckBox()
+
+        displayLangLabel = JBLabel()
+        defaultLangLabel = JBLabel()
+        workspaceDirLabel = JBLabel()
+        compileCmdLabel = JBLabel()
+        runCmdLabel = JBLabel()
+        extraPathLabel = JBLabel()
+        floatToleranceLabel = JBLabel()
+        templateLabel = JBLabel()
+        templateHintLabel = JBLabel()
 
         templateArea = JBTextArea(12, 60).apply {
             font = Font(Font.MONOSPACED, Font.PLAIN, 12)
         }
-        val resetTemplateBtn = JButton("Load Default Template").apply {
+        resetTemplateBtn = JButton().apply {
             addActionListener {
                 val selected = languageCombo.selectedItem as? LanguageProfile ?: LanguageProfiles.GO
                 templateArea.text = selected.defaultTemplate
@@ -72,32 +85,34 @@ class AojSettingsConfigurable : SearchableConfigurable {
         val templatePanel = JPanel(BorderLayout(0, 6)).apply {
             add(JBScrollPane(templateArea).apply { preferredSize = Dimension(520, 220) }, BorderLayout.CENTER)
             val footer = JPanel(BorderLayout()).apply {
-                add(
-                    JBLabel("Leave blank to use default preset. Placeholders: {{PROBLEM_ID}}, {{PROBLEM_TITLE}}, {{PROBLEM_URL}}"),
-                    BorderLayout.WEST,
-                )
+                add(templateHintLabel, BorderLayout.WEST)
                 add(resetTemplateBtn, BorderLayout.EAST)
             }
             add(footer, BorderLayout.SOUTH)
         }
 
+        displayLangCombo.addActionListener {
+            val lang = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
+            applyLocaleTexts(lang)
+        }
+
         val form = FormBuilder.createFormBuilder()
-            .addLabeledComponent("Problem statement language:", displayLangCombo)
-            .addLabeledComponent("Default programming language:", languageCombo)
+            .addLabeledComponent(displayLangLabel, displayLangCombo)
+            .addLabeledComponent(defaultLangLabel, languageCombo)
             .addSeparator()
-            .addLabeledComponent("Solution workspace directory:", workspaceDirField)
+            .addLabeledComponent(workspaceDirLabel, workspaceDirField)
             .addComponent(organizeByCategoryCheck)
             .addComponent(autoCreateGoModCheck)
             .addSeparator()
-            .addLabeledComponent("Custom compile command:", compileCmdField)
-            .addLabeledComponent("Custom run command:", runCmdField)
-            .addLabeledComponent("Extra PATH entries:", extraPathField)
+            .addLabeledComponent(compileCmdLabel, compileCmdField)
+            .addLabeledComponent(runCmdLabel, runCmdField)
+            .addLabeledComponent(extraPathLabel, extraPathField)
             .addSeparator()
             .addComponent(ignoreWhitespaceCheck)
-            .addLabeledComponent("Float comparison tolerance:", floatToleranceField)
+            .addLabeledComponent(floatToleranceLabel, floatToleranceField)
             .addComponent(confirmSubmitCheck)
             .addSeparator()
-            .addLabeledComponent("Custom code template:", templatePanel, true)
+            .addLabeledComponent(templateLabel, templatePanel, true)
             .addComponentFillVertically(JPanel(), 0)
             .panel
 
@@ -105,6 +120,27 @@ class AojSettingsConfigurable : SearchableConfigurable {
         panel = form
         reset()
         return form
+    }
+
+    private fun applyLocaleTexts(lang: AojDisplayLanguage) {
+        displayLangLabel.text = AojBundle.t(lang, "settings.label.displayLang")
+        defaultLangLabel.text = AojBundle.t(lang, "settings.label.defaultLang")
+        workspaceDirLabel.text = AojBundle.t(lang, "settings.label.workspaceDir")
+        organizeByCategoryCheck.text = AojBundle.t(lang, "settings.check.organizeByCategory")
+        autoCreateGoModCheck.text = AojBundle.t(lang, "settings.check.autoCreateGoMod")
+        compileCmdLabel.text = AojBundle.t(lang, "settings.label.compileCmd")
+        runCmdLabel.text = AojBundle.t(lang, "settings.label.runCmd")
+        extraPathLabel.text = AojBundle.t(lang, "settings.label.extraPath")
+        compileCmdField.emptyText.text = AojBundle.t(lang, "settings.hint.command")
+        runCmdField.emptyText.text = AojBundle.t(lang, "settings.hint.command")
+        extraPathField.emptyText.text = AojBundle.t(lang, "settings.hint.extraPath")
+        ignoreWhitespaceCheck.text = AojBundle.t(lang, "settings.check.ignoreWhitespace")
+        floatToleranceLabel.text = AojBundle.t(lang, "settings.label.floatTolerance")
+        floatToleranceField.emptyText.text = AojBundle.t(lang, "settings.hint.floatTolerance")
+        confirmSubmitCheck.text = AojBundle.t(lang, "settings.check.confirmSubmit")
+        templateLabel.text = AojBundle.t(lang, "settings.label.template")
+        templateHintLabel.text = AojBundle.t(lang, "settings.hint.template")
+        resetTemplateBtn.text = AojBundle.t(lang, "settings.btn.loadDefaultTemplate")
     }
 
     override fun isModified(): Boolean {
@@ -129,7 +165,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         val s = AojSettingsState.getInstance()
         val selectedLang = languageCombo.selectedItem as? LanguageProfile ?: LanguageProfiles.GO
         val selectedDisplay = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
-        s.displayLanguageCode = selectedDisplay.code
+        val langChanged = s.displayLanguageCode != selectedDisplay.code
         s.defaultLanguageId = selectedLang.id
         s.workspaceDir = workspaceDirField.text.trim().ifBlank { "aoj" }
         s.organizeByCategory = organizeByCategoryCheck.isSelected
@@ -141,11 +177,15 @@ class AojSettingsConfigurable : SearchableConfigurable {
         s.floatTolerance = floatToleranceField.text.trim()
         s.confirmBeforeSubmit = confirmSubmitCheck.isSelected
         s.customTemplate = templateArea.text
+        if (langChanged) {
+            s.setDisplayLanguageAndNotify(selectedDisplay)
+        }
     }
 
     override fun reset() {
         val s = AojSettingsState.getInstance()
-        displayLangCombo.selectedItem = s.displayLanguage()
+        val lang = s.displayLanguage()
+        displayLangCombo.selectedItem = lang
         languageCombo.selectedItem = s.defaultLanguageProfile()
         workspaceDirField.text = s.workspaceDir
         organizeByCategoryCheck.isSelected = s.organizeByCategory
@@ -157,6 +197,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         floatToleranceField.text = s.floatTolerance
         confirmSubmitCheck.isSelected = s.confirmBeforeSubmit
         templateArea.text = s.customTemplate
+        applyLocaleTexts(lang)
     }
 
     override fun disposeUIResources() {

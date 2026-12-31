@@ -1,6 +1,8 @@
 package com.github.kgwnbhr.aoj.ui
 
+import com.github.kgwnbhr.aoj.AojBundle
 import com.github.kgwnbhr.aoj.api.AojApiService
+import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojJudgeStatus
 import com.github.kgwnbhr.aoj.api.AojProblemRef
 import com.github.kgwnbhr.aoj.api.AojSubmissionRecord
@@ -44,31 +46,43 @@ class SubmissionPanel(
     private val api get() = AojApiService.getInstance().client
     private val submitting = AtomicBoolean(false)
 
+    private var currentLang: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
     private var currentProblem: AojProblemRef? = null
+    private var hasSubmittedOnce = false
     private val historyRecords = mutableListOf<AojSubmissionRecord>()
 
-    private val targetLabel = JBLabel("Target: (select a problem or open a solution file)")
+    private val targetLabel = JBLabel()
+    private val languageLabel = JBLabel()
     private val languageCombo = ComboBox(LanguageProfiles.ALL.toTypedArray()).apply {
         selectedItem = AojSettingsState.getInstance().defaultLanguageProfile()
     }
-    private val detectButton = JButton("Detect from Editor")
-    private val submitButton = JButton("Submit to AOJ")
-    private val refreshHistoryButton = JButton("Refresh History")
+    private val detectButton = JButton()
+    private val submitButton = JButton()
+    private val refreshHistoryButton = JButton()
 
-    private val verdictSummaryLabel = JBLabel("No submission yet.")
+    private val verdictSummaryLabel = JBLabel()
     private val verdictDetailsArea = JBTextArea(8, 40).apply {
         font = Font(Font.MONOSPACED, Font.PLAIN, 12)
         isEditable = false
     }
+    private val historyTitleLabel = JBLabel()
 
     private val timeFormatter = DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss")
         .withZone(ZoneId.systemDefault())
 
     private val historyModel = object : AbstractTableModel() {
-        private val cols = arrayOf("Judge ID", "Status", "Lang", "CPU", "Memory", "Accuracy", "Submitted")
         override fun getRowCount(): Int = historyRecords.size
-        override fun getColumnCount(): Int = cols.size
-        override fun getColumnName(column: Int): String = cols[column]
+        override fun getColumnCount(): Int = 7
+        override fun getColumnName(column: Int): String = when (column) {
+            0 -> AojBundle.t(currentLang, "submit.col.judgeId")
+            1 -> AojBundle.t(currentLang, "submit.col.status")
+            2 -> AojBundle.t(currentLang, "submit.col.lang")
+            3 -> AojBundle.t(currentLang, "submit.col.cpu")
+            4 -> AojBundle.t(currentLang, "submit.col.memory")
+            5 -> AojBundle.t(currentLang, "submit.col.accuracy")
+            6 -> AojBundle.t(currentLang, "submit.col.submitted")
+            else -> ""
+        }
         override fun getValueAt(rowIndex: Int, columnIndex: Int): Any {
             val r = historyRecords[rowIndex]
             return when (columnIndex) {
@@ -93,7 +107,7 @@ class SubmissionPanel(
             border = JBUI.Borders.empty(6, 8)
             add(targetLabel, BorderLayout.NORTH)
             val row = JPanel(FlowLayout(FlowLayout.LEFT, 4, 0)).apply {
-                add(JBLabel("Language:"))
+                add(languageLabel)
                 add(languageCombo)
                 add(detectButton)
                 add(submitButton)
@@ -110,7 +124,7 @@ class SubmissionPanel(
 
         val historyBox = JPanel(BorderLayout(0, 4)).apply {
             border = JBUI.Borders.empty(4, 8, 6, 8)
-            add(JBLabel("My Submissions (for current problem)"), BorderLayout.NORTH)
+            add(historyTitleLabel, BorderLayout.NORTH)
             add(JBScrollPane(historyTable), BorderLayout.CENTER)
         }
 
@@ -125,6 +139,22 @@ class SubmissionPanel(
 
         add(topControls, BorderLayout.NORTH)
         add(splitter, BorderLayout.CENTER)
+
+        applyLocale(currentLang)
+    }
+
+    fun applyLocale(lang: AojDisplayLanguage) {
+        currentLang = lang
+        languageLabel.text = AojBundle.t(lang, "submit.label.language")
+        detectButton.text = AojBundle.t(lang, "submit.btn.detect")
+        submitButton.text = AojBundle.t(lang, "submit.btn.submit")
+        refreshHistoryButton.text = AojBundle.t(lang, "submit.btn.refresh")
+        historyTitleLabel.text = AojBundle.t(lang, "submit.history.title")
+        updateTargetLabel()
+        if (!hasSubmittedOnce) {
+            verdictSummaryLabel.text = AojBundle.t(lang, "submit.status.initial")
+        }
+        historyModel.fireTableStructureChanged()
     }
 
     fun setProblem(problem: AojProblemRef) {
@@ -157,7 +187,6 @@ class SubmissionPanel(
     fun triggerSubmit() {
         if (!submitting.compareAndSet(false, true)) return
 
-        // Ensure logged in
         val auth = AojAuthService.getInstance()
         if (!auth.isLoggedIn()) {
             val loggedIn = onRequireLogin()
@@ -167,11 +196,10 @@ class SubmissionPanel(
             }
         }
 
-        // Capture active editor file synchronously (saves documents)
         val activeFile = try {
             ProblemWorkspaceService.getInstance(project).getActiveSolutionFile(currentProblem)
         } catch (e: Exception) {
-            verdictSummaryLabel.text = "Error reading active file: ${e.message}"
+            verdictSummaryLabel.text = AojBundle.t(currentLang, "submit.status.readError", e.message ?: "")
             submitting.set(false)
             return
         }
@@ -179,20 +207,23 @@ class SubmissionPanel(
         if (activeFile == null) {
             Messages.showWarningDialog(
                 project,
-                "No open source file found. Please open or create a solution file first.",
-                "AOJ Companion",
+                AojBundle.t(currentLang, "submit.warn.noFile"),
+                AojBundle.message("settings.displayName"),
             )
             submitting.set(false)
             return
         }
 
         if (activeFile.content.isBlank()) {
-            Messages.showWarningDialog(project, "The source file is empty.", "AOJ Companion")
+            Messages.showWarningDialog(
+                project,
+                AojBundle.t(currentLang, "submit.warn.emptyFile"),
+                AojBundle.message("settings.displayName"),
+            )
             submitting.set(false)
             return
         }
 
-        // Determine target problem (prefer explicitly selected problem, fallback to header/path detection)
         val detected = activeFile.detectedProblem
         val targetProblemId = currentProblem?.problemId?.takeIf { it.isNotBlank() }
             ?: detected?.problemId
@@ -202,14 +233,13 @@ class SubmissionPanel(
         if (targetProblemId.isNullOrBlank() && (targetArenaId.isNullOrBlank() || targetArenaProblemId.isNullOrBlank())) {
             Messages.showWarningDialog(
                 project,
-                "Could not determine target AOJ problem ID. Please select a problem in Browse tab first.",
-                "AOJ Companion",
+                AojBundle.t(currentLang, "submit.warn.noProblem"),
+                AojBundle.message("settings.displayName"),
             )
             submitting.set(false)
             return
         }
 
-        // Sync language combo with detected file extension if user hasn't explicitly chosen a different language
         val selectedProfile = languageCombo.selectedItem as? LanguageProfile ?: activeFile.languageProfile
         val submitLang = selectedProfile.aojLanguageName
         val isArenaSubmit = !targetArenaId.isNullOrBlank() && !targetArenaProblemId.isNullOrBlank()
@@ -217,16 +247,16 @@ class SubmissionPanel(
             "Arena $targetArenaId / $targetArenaProblemId" +
                 if (!targetProblemId.isNullOrBlank()) " (AOJ $targetProblemId)" else ""
         } else {
-            "Problem $targetProblemId"
+            targetProblemId!!
         }
 
         if (AojSettingsState.getInstance().confirmBeforeSubmit) {
             val answer = Messages.showYesNoDialog(
                 project,
-                "Submit '${activeFile.path.fileName}' to $targetDisplay as $submitLang?",
-                "Confirm AOJ Submission",
-                "Submit",
-                "Cancel",
+                AojBundle.t(currentLang, "submit.confirm.message", activeFile.path.fileName.toString(), targetDisplay, submitLang),
+                AojBundle.t(currentLang, "submit.confirm.title"),
+                AojBundle.t(currentLang, "submit.confirm.ok"),
+                AojBundle.t(currentLang, "submit.confirm.cancel"),
                 Messages.getQuestionIcon(),
             )
             if (answer != Messages.YES) {
@@ -235,8 +265,15 @@ class SubmissionPanel(
             }
         }
 
+        hasSubmittedOnce = true
         submitButton.isEnabled = false
-        verdictSummaryLabel.text = "Submitting ${activeFile.path.fileName} to $targetDisplay ($submitLang)..."
+        verdictSummaryLabel.text = AojBundle.t(
+            currentLang,
+            "submit.status.submitting",
+            activeFile.path.fileName.toString(),
+            targetDisplay,
+            submitLang,
+        )
         verdictDetailsArea.text = ""
 
         val submittedAtMs = System.currentTimeMillis()
@@ -260,7 +297,7 @@ class SubmissionPanel(
                 }
 
                 ApplicationManager.getApplication().invokeLater {
-                    verdictSummaryLabel.text = "Submitted! Waiting for AOJ judge result..."
+                    verdictSummaryLabel.text = AojBundle.t(currentLang, "submit.status.waiting")
                 }
 
                 val pollProblemId = targetProblemId ?: targetArenaProblemId.orEmpty()
@@ -271,8 +308,12 @@ class SubmissionPanel(
                     submittedAfterMs = submittedAtMs - 5_000L,
                 ) { intermediate ->
                     ApplicationManager.getApplication().invokeLater {
-                        verdictSummaryLabel.text =
-                            "Judge #${intermediate.judgeId}: ${intermediate.judgeStatus.displayName}..."
+                        verdictSummaryLabel.text = AojBundle.t(
+                            currentLang,
+                            "submit.status.polling",
+                            intermediate.judgeId,
+                            intermediate.judgeStatus.displayName,
+                        )
                     }
                 }
 
@@ -287,7 +328,7 @@ class SubmissionPanel(
                 }
             } catch (e: Exception) {
                 ApplicationManager.getApplication().invokeLater {
-                    verdictSummaryLabel.text = "Submission failed."
+                    verdictSummaryLabel.text = AojBundle.t(currentLang, "submit.status.failed")
                     verdictDetailsArea.text = e.message ?: e.javaClass.simpleName
                     submitButton.isEnabled = true
                     submitting.set(false)
@@ -299,7 +340,7 @@ class SubmissionPanel(
     private fun detectFromActiveEditor() {
         val active = ProblemWorkspaceService.getInstance(project).getActiveSolutionFile(currentProblem)
         if (active == null) {
-            verdictSummaryLabel.text = "No open editor file."
+            verdictSummaryLabel.text = AojBundle.t(currentLang, "submit.status.noEditor")
             return
         }
         languageCombo.selectedItem = active.languageProfile
@@ -313,29 +354,39 @@ class SubmissionPanel(
             )
             updateTargetLabel()
             refreshHistory()
-            verdictSummaryLabel.text = "Detected ${det.problemId} (${active.languageProfile.displayName}) from ${active.path.fileName}."
+            verdictSummaryLabel.text = AojBundle.t(
+                currentLang,
+                "submit.status.detected",
+                det.problemId,
+                active.languageProfile.displayName,
+                active.path.fileName.toString(),
+            )
         } else {
-            verdictSummaryLabel.text = "Could not detect AOJ problem ID from ${active.path.fileName}."
+            verdictSummaryLabel.text = AojBundle.t(
+                currentLang,
+                "submit.status.detectFailed",
+                active.path.fileName.toString(),
+            )
         }
     }
 
     private fun updateTargetLabel() {
         val p = currentProblem
         targetLabel.text = if (p == null) {
-            "Target: (select a problem or open a solution file)"
+            AojBundle.t(currentLang, "submit.target.none")
         } else if (!p.arenaId.isNullOrBlank()) {
-            "Target: Arena ${p.arenaId} / ${p.arenaProblemId} (${p.problemId}) — ${p.title}"
+            AojBundle.t(currentLang, "submit.target.arena", p.arenaId, p.arenaProblemId.orEmpty(), p.problemId, p.title)
         } else {
-            "Target: ${p.problemId} — ${p.title}"
+            AojBundle.t(currentLang, "submit.target.problem", p.problemId, p.title)
         }
     }
 
     private fun renderPollResult(record: AojSubmissionRecord?, verdict: AojVerdict?, timedOut: Boolean) {
         if (record == null) {
             verdictSummaryLabel.text = if (timedOut) {
-                "Timed out waiting for judge status. Click Refresh History to check."
+                AojBundle.t(currentLang, "submit.status.timeout")
             } else {
-                "Submission recorded. Click Refresh History to check status."
+                AojBundle.t(currentLang, "submit.status.recorded")
             }
             return
         }
@@ -349,7 +400,7 @@ class SubmissionPanel(
             if (!record.accuracy.isNullOrBlank()) {
                 append("  |  Accuracy: ${record.accuracy}")
             }
-            if (timedOut) append("  (polling timed out)")
+            if (timedOut) append("  (timeout)")
         }
 
         verdictDetailsArea.text = buildString {
