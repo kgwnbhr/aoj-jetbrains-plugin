@@ -279,9 +279,49 @@ data class AojCaseVerdict(
     val serial: Int = 0,
     val status: String = "",
     val label: String = "",
-    val cpuTime: Int = 0,
-    val memory: Int = 0,
+    val cpuTime: Int? = null,
+    val memory: Int? = null,
     val caseName: String? = null,
+    val inputSize: Int? = null,
+    val outputSize: Int? = null,
+) {
+    val isExecuted: Boolean
+        get() = status.isNotBlank()
+
+    val isAccepted: Boolean
+        get() = status.equals("AC", ignoreCase = true)
+
+    val isFailed: Boolean
+        get() = isExecuted && !isAccepted
+
+    fun formattedCpuTime(): String =
+        cpuTime?.let { String.format("%.2f s", it / 100.0) } ?: "-"
+
+    fun formattedMemory(): String =
+        memory?.let { "$it KB" } ?: "-"
+}
+
+data class AojTestCaseHeader(
+    val serial: Int = 0,
+    val name: String = "",
+    val inputSize: Int = 0,
+    val outputSize: Int = 0,
+    val score: Int = -1,
+)
+
+data class AojTestCaseHeaderResponse(
+    val problemId: String = "",
+    val headers: List<AojTestCaseHeader> = emptyList(),
+)
+
+data class AojJudgeTestCaseData(
+    val problemId: String,
+    val serial: Int,
+    val input: String?,
+    val output: String?,
+    val inputTruncated: Boolean = false,
+    val outputTruncated: Boolean = false,
+    val unavailable: Boolean = false,
 )
 
 data class AojVerdict(

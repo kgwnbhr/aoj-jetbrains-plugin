@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.1.0-beta.10] - 2026-12-31
+
+### Added
+- **Judge test case verdict breakdown & on-demand testcase inspection (`Submit` tab)**:
+  - Replaced the plain text verdict dump with an interactive color-coded **Judge Test Cases** table (`#`, `Case`, `Status`, `CPU`, `Memory`), clearly distinguishing passed (`AC`), failed (`WA`/`TLE`/`RE`/`PE`/`MLE`/`OLE`/`CE`), and skipped (`Skipped` / `未実行`) cases with case names resolved from AOJ Data API headers.
+  - Automatically selects the first failing test case (or `#1` on AC) and fetches its **Judge Input** and **Expected Output** on demand from AOJ Data API (capped at 64 KB preview, cached in memory, with graceful handling for private/unavailable test cases).
+  - Clicking any row in **My Submissions** history now loads and inspects that past submission's test case breakdown as well.
+- **Separate font size settings for problem statements vs. UI controls**:
+  - Split the font size setting into **Problem statement font size (px)** (`問題文のフォントサイズ (px)`) and **UI / controls font size (px)** (`コントロールのフォントサイズ (px)`) under `Settings → Tools → AOJ Companion`, scaling buttons, tabs, combo boxes, trees, tables, and text areas independently from problem HTML.
+
 ## [0.1.0-beta.9] - 2026-12-31
 
 ### Added

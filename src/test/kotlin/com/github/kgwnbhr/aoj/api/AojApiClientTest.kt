@@ -166,6 +166,59 @@ class AojApiClientTest {
             )
         }
 
+        server.createContext("/api/verdicts/99002") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "judgeId": 99002,
+                  "compileError": "",
+                  "runtimeError": "",
+                  "caseVerdicts": [
+                    {"serial": 1, "status": "AC", "label": "# 1", "cpuTime": 0, "memory": 3100, "caseName": null},
+                    {"serial": 2, "status": "WA", "label": "# 2", "cpuTime": 1, "memory": 3200, "caseName": "test2"},
+                    {"serial": 3, "status": "", "label": "# 3", "cpuTime": null, "memory": null, "caseName": "test3"}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+
+        server.createContext("/data/testcases/ITP1_1_B/header") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "problemId": "ITP1_1_B",
+                  "headers": [
+                    {"serial": 1, "name": "test1", "inputSize": 2, "outputSize": 2, "score": -1},
+                    {"serial": 2, "name": "test2", "inputSize": 2, "outputSize": 3, "score": -1}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+        server.createContext("/data/testcases/ITP1_1_B/2/in") { ex ->
+            respond(ex, 200, "3\n")
+        }
+        server.createContext("/data/testcases/ITP1_1_B/2/out") { ex ->
+            respond(ex, 200, "27\n")
+        }
+        server.createContext("/data/testcases/BIG_1/1/in") { ex ->
+            respond(ex, 200, "A".repeat(4096))
+        }
+        server.createContext("/data/testcases/BIG_1/1/out") { ex ->
+            respond(ex, 200, "OK\n")
+        }
+        server.createContext("/data/testcases/PRIVATE_1/1/in") { ex ->
+            respond(ex, 200, "/* Test case #1 for problem PRIVATE_1 is not available. */")
+        }
+        server.createContext("/data/testcases/PRIVATE_1/1/out") { ex ->
+            respond(ex, 200, "/* Test case #1 for problem PRIVATE_1 is not available. */")
+        }
+
         server.createContext("/analytic/solution_records/users/alice/languages/Go") { ex ->
             respond(
                 ex,
@@ -304,6 +357,37 @@ class AojApiClientTest {
         assertEquals(setOf("ITP1_1_A"), client.getSolvedProblemIdsForLanguage("alice", "Go"))
         assertEquals(setOf("ITP1_1_A", "ITP1_1_B"), client.getSolvedProblemIdsForLanguage("alice", "JAVA"))
         assertEquals(emptySet<String>(), client.getSolvedProblemIdsForLanguage("alice", "Rust"))
+    }
+
+    @Test
+    fun parsesPartialVerdictAndFetchesJudgeTestCaseSafely() {
+        val verdict = client.getVerdict(99002L)
+        assertEquals(3, verdict.caseVerdicts.size)
+        assertTrue(verdict.caseVerdicts[0].isAccepted)
+        assertTrue(verdict.caseVerdicts[1].isFailed)
+        assertFalse(verdict.caseVerdicts[2].isExecuted)
+        assertEquals("-", verdict.caseVerdicts[2].formattedCpuTime())
+        assertEquals("-", verdict.caseVerdicts[2].formattedMemory())
+
+        val headers = client.getTestCaseHeaders("ITP1_1_B")
+        assertEquals(listOf("test1", "test2"), headers.map { it.name })
+
+        val tc = client.getJudgeTestCase("ITP1_1_B", 2)
+        assertFalse(tc.unavailable)
+        assertFalse(tc.inputTruncated)
+        assertEquals("3\n", tc.input)
+        assertEquals("27\n", tc.output)
+
+        val big = client.getJudgeTestCase("BIG_1", 1, maxPreviewBytes = 1024)
+        assertFalse(big.unavailable)
+        assertTrue(big.inputTruncated)
+        assertEquals(1024, big.input?.length)
+        assertFalse(big.outputTruncated)
+
+        val priv = client.getJudgeTestCase("PRIVATE_1", 1)
+        assertTrue(priv.unavailable)
+        assertNull(priv.input)
+        assertNull(priv.output)
     }
 
     private fun respond(exchange: com.sun.net.httpserver.HttpExchange, code: Int, body: String) {

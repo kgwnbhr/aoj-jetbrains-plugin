@@ -17,30 +17,45 @@ class AojPluginSmokeTest {
         assertEquals("Log In", AojBundle.t(AojDisplayLanguage.ENGLISH, "main.btn.login"))
         assertEquals("すべて実行", AojBundle.t(AojDisplayLanguage.JAPANESE, "test.btn.runAll"))
         assertEquals("Run All", AojBundle.t(AojDisplayLanguage.ENGLISH, "test.btn.runAll"))
-        assertEquals("フォントサイズ (px):", AojBundle.t(AojDisplayLanguage.JAPANESE, "settings.label.fontSize"))
-        assertEquals("Font size (px):", AojBundle.t(AojDisplayLanguage.ENGLISH, "settings.label.fontSize"))
+        assertEquals("問題文のフォントサイズ (px):", AojBundle.t(AojDisplayLanguage.JAPANESE, "settings.label.problemFontSize"))
+        assertEquals("Problem statement font size (px):", AojBundle.t(AojDisplayLanguage.ENGLISH, "settings.label.problemFontSize"))
+        assertEquals("コントロールのフォントサイズ (px):", AojBundle.t(AojDisplayLanguage.JAPANESE, "settings.label.uiFontSize"))
+        assertEquals("UI / controls font size (px):", AojBundle.t(AojDisplayLanguage.ENGLISH, "settings.label.uiFontSize"))
         assertEquals("AOJ: alice", AojBundle.t(AojDisplayLanguage.JAPANESE, "main.auth.loggedIn", "alice"))
     }
 
     @Test
-    fun clampsFontSizeAndNotifiesListeners() {
+    fun clampsSeparateFontSizesMigratesLegacyAndNotifiesListeners() {
         val state = AojSettingsState()
-        assertEquals(AojSettingsState.DEFAULT_FONT_SIZE, state.effectiveFontSize())
+        assertEquals(AojSettingsState.DEFAULT_FONT_SIZE, state.effectiveProblemFontSize())
+        assertEquals(AojSettingsState.DEFAULT_FONT_SIZE, state.effectiveUiFontSize())
 
-        var notified: Int? = null
-        val listener: (Int) -> Unit = { notified = it }
+        var notifiedProb: Int? = null
+        var notifiedUi: Int? = null
+        val listener: (Int, Int) -> Unit = { p, u ->
+            notifiedProb = p
+            notifiedUi = u
+        }
         state.addFontSizeListener(listener)
 
-        state.fontSize = 20
+        state.problemFontSize = 20
+        state.uiFontSize = 15
         state.notifyFontSizeChanged()
-        assertEquals(20, notified)
+        assertEquals(20, notifiedProb)
+        assertEquals(15, notifiedUi)
 
-        state.fontSize = 100
-        assertEquals(AojSettingsState.MAX_FONT_SIZE, state.effectiveFontSize())
-
-        state.fontSize = 3
-        assertEquals(AojSettingsState.MIN_FONT_SIZE, state.effectiveFontSize())
+        state.problemFontSize = 100
+        state.uiFontSize = 3
+        assertEquals(AojSettingsState.MAX_FONT_SIZE, state.effectiveProblemFontSize())
+        assertEquals(AojSettingsState.MIN_FONT_SIZE, state.effectiveUiFontSize())
 
         state.removeFontSizeListener(listener)
+
+        // Legacy beta.9 single fontSize migration
+        val migrated = AojSettingsState()
+        val legacySource = AojSettingsState().apply { fontSize = 17 }
+        migrated.loadState(legacySource)
+        assertEquals(17, migrated.effectiveProblemFontSize())
+        assertEquals(17, migrated.effectiveUiFontSize())
     }
 }

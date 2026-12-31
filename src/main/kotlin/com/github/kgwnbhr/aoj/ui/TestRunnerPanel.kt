@@ -160,7 +160,7 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         add(splitter, BorderLayout.CENTER)
 
         applyLocale(currentLang)
-        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
+        applyFontSize(AojSettingsState.getInstance().effectiveUiFontSize())
     }
 
     fun applyFontSize(fontSize: Int) {
@@ -168,6 +168,11 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         val uiSize = clamped.toFloat()
         val monoSize = (clamped - 1).coerceAtLeast(AojSettingsState.MIN_FONT_SIZE)
         val mono = Font(Font.MONOSPACED, Font.PLAIN, monoSize)
+
+        runAllButton.font = runAllButton.font?.deriveFont(uiSize)
+        addCustomButton.font = addCustomButton.font?.deriveFont(uiSize)
+        deleteButton.font = deleteButton.font?.deriveFont(uiSize)
+        diffButton.font = diffButton.font?.deriveFont(uiSize)
 
         summaryLabel.font = summaryLabel.font?.deriveFont(uiSize)
         inputTitleLabel.font = inputTitleLabel.font?.deriveFont(uiSize)

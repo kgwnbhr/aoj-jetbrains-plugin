@@ -23,7 +23,10 @@ import java.util.concurrent.CopyOnWriteArrayList
 class AojSettingsState : PersistentStateComponent<AojSettingsState> {
     var displayLanguageCode: String = AojDisplayLanguage.JAPANESE.code
     var defaultLanguageId: String = LanguageProfiles.GO.id
-    var fontSize: Int = DEFAULT_FONT_SIZE
+    var problemFontSize: Int = DEFAULT_FONT_SIZE
+    var uiFontSize: Int = DEFAULT_FONT_SIZE
+    /** Legacy single font size from v0.1.0-beta.9, migrated on load if present. */
+    var fontSize: Int? = null
     var workspaceDir: String = "aoj"
     var organizeByCategory: Boolean = true
     var autoCreateGoMod: Boolean = true
@@ -44,7 +47,7 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
     private val settingsChangedListeners = CopyOnWriteArrayList<() -> Unit>()
 
     @Transient
-    private val fontSizeListeners = CopyOnWriteArrayList<(Int) -> Unit>()
+    private val fontSizeListeners = CopyOnWriteArrayList<(Int, Int) -> Unit>()
 
     fun addDisplayLanguageListener(listener: (AojDisplayLanguage) -> Unit) {
         displayLanguageListeners.add(listener)
@@ -73,23 +76,32 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
         settingsChangedListeners.forEach { it() }
     }
 
-    fun addFontSizeListener(listener: (Int) -> Unit) {
+    fun addFontSizeListener(listener: (problemFontSize: Int, uiFontSize: Int) -> Unit) {
         fontSizeListeners.add(listener)
     }
 
-    fun removeFontSizeListener(listener: (Int) -> Unit) {
+    fun removeFontSizeListener(listener: (problemFontSize: Int, uiFontSize: Int) -> Unit) {
         fontSizeListeners.remove(listener)
     }
 
     fun notifyFontSizeChanged() {
-        val size = effectiveFontSize()
-        fontSizeListeners.forEach { it(size) }
+        val prob = effectiveProblemFontSize()
+        val ui = effectiveUiFontSize()
+        fontSizeListeners.forEach { it(prob, ui) }
     }
 
     override fun getState(): AojSettingsState = this
 
     override fun loadState(state: AojSettingsState) {
         XmlSerializerUtil.copyBean(state, this)
+        val legacy = fontSize
+        if (legacy != null) {
+            if (problemFontSize == DEFAULT_FONT_SIZE && uiFontSize == DEFAULT_FONT_SIZE) {
+                problemFontSize = legacy.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+                uiFontSize = legacy.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+            }
+            fontSize = null
+        }
     }
 
     fun displayLanguage(): AojDisplayLanguage = AojDisplayLanguage.fromCode(displayLanguageCode)
@@ -117,7 +129,9 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
             profile.defaultTemplate
         }
 
-    fun effectiveFontSize(): Int = fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+    fun effectiveProblemFontSize(): Int = problemFontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+
+    fun effectiveUiFontSize(): Int = uiFontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
 
     fun parsedFloatTolerance(): Double? = floatTolerance.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
 

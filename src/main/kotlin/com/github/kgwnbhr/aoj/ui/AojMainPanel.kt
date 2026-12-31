@@ -63,9 +63,9 @@ class AojMainPanel(
         }
     }
 
-    private val fontSizeListener: (Int) -> Unit = { size ->
+    private val fontSizeListener: (Int, Int) -> Unit = { problemSize, uiSize ->
         ApplicationManager.getApplication().invokeLater {
-            applyFontSize(size)
+            applyFontSizes(problemSize, uiSize)
         }
     }
 
@@ -119,7 +119,8 @@ class AojMainPanel(
         AojSettingsState.getInstance().addSettingsChangedListener(settingsListener)
         AojSettingsState.getInstance().addFontSizeListener(fontSizeListener)
         applyLocale(currentLang)
-        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
+        val settings = AojSettingsState.getInstance()
+        applyFontSizes(settings.effectiveProblemFontSize(), settings.effectiveUiFontSize())
 
         if (!AojAuthService.getInstance().isLoggedIn()) {
             ApplicationManager.getApplication().executeOnPooledThread {
@@ -152,13 +153,20 @@ class AojMainPanel(
         repaint()
     }
 
-    fun applyFontSize(fontSize: Int) {
-        val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
-        activeProblemLabel.font = activeProblemLabel.font?.deriveFont(clamped.toFloat())
-        browserPanel.applyFontSize(clamped)
-        viewerPanel.applyFontSize(clamped)
-        testRunnerPanel.applyFontSize(clamped)
-        submissionPanel.applyFontSize(clamped)
+    fun applyFontSizes(problemFontSize: Int, uiFontSize: Int) {
+        val probClamped = problemFontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        val uiClamped = uiFontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        val uiF = uiClamped.toFloat()
+
+        activeProblemLabel.font = activeProblemLabel.font?.deriveFont(uiF)
+        openCodeButton.font = openCodeButton.font?.deriveFont(uiF)
+        settingsButton.font = settingsButton.font?.deriveFont(uiF)
+        tabs.font = tabs.font?.deriveFont(uiF)
+
+        browserPanel.applyFontSize(uiClamped)
+        viewerPanel.applyFontSize(probClamped)
+        testRunnerPanel.applyFontSize(uiClamped)
+        submissionPanel.applyFontSize(uiClamped)
         revalidate()
         repaint()
     }

@@ -327,14 +327,37 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
                   "compileError": "",
                   "runtimeError": "",
                   "caseVerdicts": [
-                    {"serial": 1, "status": "AC", "label": "# 1", "cpuTime": 0, "memory": 3180},
-                    {"serial": 2, "status": "AC", "label": "# 2", "cpuTime": 0, "memory": 3200},
-                    {"serial": 3, "status": "AC", "label": "# 3", "cpuTime": 1, "memory": 3240},
-                    {"serial": 4, "status": "AC", "label": "# 4", "cpuTime": 0, "memory": 3212}
+                    {"serial": 1, "status": "AC", "label": "# 1", "cpuTime": 0, "memory": 3180, "caseName": null},
+                    {"serial": 2, "status": "AC", "label": "# 2", "cpuTime": 0, "memory": 3200, "caseName": "test2"},
+                    {"serial": 3, "status": "AC", "label": "# 3", "cpuTime": 1, "memory": 3240, "caseName": "test3"},
+                    {"serial": 4, "status": "AC", "label": "# 4", "cpuTime": 0, "memory": 3212, "caseName": "test4"}
                   ]
                 }
                 """.trimIndent(),
             )
+        }
+        srv.createContext("/data/testcases/ITP1_1_B/header") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "problemId": "ITP1_1_B",
+                  "headers": [
+                    {"serial": 1, "name": "test1", "inputSize": 2, "outputSize": 2, "score": -1},
+                    {"serial": 2, "name": "test2", "inputSize": 2, "outputSize": 3, "score": -1},
+                    {"serial": 3, "name": "test3", "inputSize": 3, "outputSize": 5, "score": -1},
+                    {"serial": 4, "name": "test4", "inputSize": 4, "outputSize": 7, "score": -1}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+        srv.createContext("/data/testcases/ITP1_1_B/1/in") { ex ->
+            respond(ex, 200, "2\n")
+        }
+        srv.createContext("/data/testcases/ITP1_1_B/1/out") { ex ->
+            respond(ex, 200, "8\n")
         }
         srv.createContext("/api/submission_records/users/demo_user/problems/ITP1_1_B") { ex ->
             respond(

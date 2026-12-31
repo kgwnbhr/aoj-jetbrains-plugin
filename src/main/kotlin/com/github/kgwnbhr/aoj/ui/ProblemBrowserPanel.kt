@@ -253,7 +253,7 @@ class ProblemBrowserPanel(
         add(footer, BorderLayout.SOUTH)
 
         applyLocaleTexts(displayLanguage)
-        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
+        applyFontSize(AojSettingsState.getInstance().effectiveUiFontSize())
         updateSecondaryBar()
         loadCurrentMode(forceRefresh = false)
     }
@@ -261,13 +261,26 @@ class ProblemBrowserPanel(
     fun applyFontSize(fontSize: Int) {
         val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
         val f = clamped.toFloat()
+
+        modeCombo.font = modeCombo.font?.deriveFont(f)
+        statusFilterCombo.font = statusFilterCombo.font?.deriveFont(f)
+        refreshButton.font = refreshButton.font?.deriveFont(f)
+        searchField.font = searchField.font?.deriveFont(f)
+        searchButton.font = searchButton.font?.deriveFont(f)
+        orBrowseLabel.font = orBrowseLabel.font?.deriveFont(f)
+        volumeCombo.font = volumeCombo.font?.deriveFont(f)
+        loadVolumeButton.font = loadVolumeButton.font?.deriveFont(f)
+        arenaIdField.font = arenaIdField.font?.deriveFont(f)
+        loadArenaButton.font = loadArenaButton.font?.deriveFont(f)
+        arenaStateLabel.font = arenaStateLabel.font?.deriveFont(f)
+        arenaStateCombo.font = arenaStateCombo.font?.deriveFont(f)
+
         val baseTreeFont = tree.font ?: UIManager.getFont("Tree.font") ?: Font(Font.SANS_SERIF, Font.PLAIN, clamped)
         val derivedTreeFont = baseTreeFont.deriveFont(f)
         tree.font = derivedTreeFont
         tree.rowHeight = tree.getFontMetrics(derivedTreeFont).height + JBUI.scale(6)
         statusLabel.font = statusLabel.font?.deriveFont(f)
-        searchField.font = searchField.font?.deriveFont(f)
-        arenaIdField.font = arenaIdField.font?.deriveFont(f)
+
         tree.revalidate()
         tree.repaint()
         revalidate()

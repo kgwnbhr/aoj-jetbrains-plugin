@@ -27,7 +27,7 @@ class ProblemViewerPanel(
     private var lastLoadedDescription: AojProblemDescription? = null
     private var lastPlaceholderMessage: String? = null
     private var displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
-    private var currentFontSize: Int = AojSettingsState.getInstance().effectiveFontSize()
+    private var currentFontSize: Int = AojSettingsState.getInstance().effectiveProblemFontSize()
 
     private val jcefView: HtmlViewHandle? = JcefHtmlViewFactory.tryCreate(this)
 

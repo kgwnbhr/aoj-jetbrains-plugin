@@ -3,6 +3,7 @@ package com.github.kgwnbhr.aoj.api
 import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.google.gson.reflect.TypeToken
+import java.io.ByteArrayOutputStream
 import java.io.IOException
 import java.net.CookieManager
 import java.net.CookiePolicy
@@ -458,11 +459,91 @@ class AojApiClient(
         return gson.fromJson(raw, listType) ?: emptyList()
     }
 
-    fun getVerdict(judgeId: Long): AojVerdict {
+    fun getVerdict(judgeId: Long, forceRefresh: Boolean = false): AojVerdict {
+        val cacheKey = "verdict:$judgeId"
+        if (!forceRefresh) {
+            val existing = cache[cacheKey]
+            if (existing != null && existing.expiresAtMs > nowFn()) {
+                return existing.value as AojVerdict
+            }
+        }
         val raw = sendRequest("GET", "$apiBaseUrl/verdicts/$judgeId", retryable = true)
-        return gson.fromJson(raw, AojVerdict::class.java)
+        val verdict = gson.fromJson(raw, AojVerdict::class.java)
             ?: throw AojApiException("Empty verdict response for judgeId=$judgeId")
+        val isFinal = verdict.submissionRecord?.judgeStatus?.isPending != true
+        if (isFinal && cacheTtlMs > 0) {
+            cache[cacheKey] = CacheEntry(verdict, nowFn() + cacheTtlMs)
+        }
+        return verdict
     }
+
+    /**
+     * Fetches judge testcase metadata (serial, name, inputSize, outputSize) from AOJ Data API.
+     */
+    fun getTestCaseHeaders(problemId: String, forceRefresh: Boolean = false): List<AojTestCaseHeader> {
+        if (problemId.isBlank()) return emptyList()
+        return cached("tc_headers:$problemId", forceRefresh) {
+            try {
+                val raw = sendRequest(
+                    "GET",
+                    "$dataBaseUrl/testcases/${encodePath(problemId)}/header",
+                    retryable = true,
+                )
+                val parsed = gson.fromJson(raw, AojTestCaseHeaderResponse::class.java)
+                parsed?.headers?.sortedBy { it.serial } ?: emptyList()
+            } catch (_: AojApiException) {
+                emptyList()
+            }
+        }
+    }
+
+    /**
+     * Fetches a single judge testcase's input & expected output on demand from AOJ Data API,
+     * capping streamed bytes to [maxPreviewBytes] so large testcases cannot exhaust memory.
+     */
+    fun getJudgeTestCase(
+        problemId: String,
+        serial: Int,
+        maxPreviewBytes: Int = DEFAULT_TESTCASE_PREVIEW_BYTES,
+        forceRefresh: Boolean = false,
+    ): AojJudgeTestCaseData {
+        if (problemId.isBlank() || serial <= 0) {
+            return AojJudgeTestCaseData(problemId, serial, input = null, output = null, unavailable = true)
+        }
+        val cap = maxPreviewBytes.coerceIn(1024, 512 * 1024)
+        return cached("judge_tc:$problemId:$serial:$cap", forceRefresh) {
+            val encodedId = encodePath(problemId)
+            val (inStatus, inData) = sendBoundedGet("$dataBaseUrl/testcases/$encodedId/$serial/in", cap)
+            val (outStatus, outData) = sendBoundedGet("$dataBaseUrl/testcases/$encodedId/$serial/out", cap)
+            val (inText, inTrunc) = inData
+            val (outText, outTrunc) = outData
+
+            val inUnavailable = inStatus !in 200..299 || isUnavailableTestCaseBody(inText)
+            val outUnavailable = outStatus !in 200..299 || isUnavailableTestCaseBody(outText)
+            if (inUnavailable && outUnavailable) {
+                AojJudgeTestCaseData(
+                    problemId = problemId,
+                    serial = serial,
+                    input = null,
+                    output = null,
+                    unavailable = true,
+                )
+            } else {
+                AojJudgeTestCaseData(
+                    problemId = problemId,
+                    serial = serial,
+                    input = if (inUnavailable) null else inText,
+                    output = if (outUnavailable) null else outText,
+                    inputTruncated = !inUnavailable && inTrunc,
+                    outputTruncated = !outUnavailable && outTrunc,
+                    unavailable = false,
+                )
+            }
+        }
+    }
+
+    private fun isUnavailableTestCaseBody(text: String): Boolean =
+        UNAVAILABLE_TESTCASE_REGEX.matches(text.trim())
 
     /**
      * Polls submission status politely with progressive intervals and a strict upper attempt bound.
@@ -620,6 +701,75 @@ class AojApiClient(
         }
     }
 
+    private fun sendBoundedGet(url: String, maxBytes: Int): Pair<Int, Pair<String, Boolean>> {
+        val maxAttempts = maxGetRetries + 1
+        var lastError: Throwable? = null
+
+        for (attempt in 0 until maxAttempts) {
+            if (attempt > 0) {
+                val backoffMs = retryBaseDelayMs * (1L shl (attempt - 1))
+                if (backoffMs > 0) sleepFn(backoffMs)
+            }
+            try {
+                val result = executeBoundedGet(url, maxBytes)
+                val status = result.first
+                if ((status == 429 || status in 500..599) && attempt + 1 < maxAttempts) {
+                    lastError = AojApiException("AOJ HTTP $status", statusCode = status)
+                    continue
+                }
+                return result
+            } catch (e: IOException) {
+                lastError = e
+                if (attempt + 1 >= maxAttempts) {
+                    throw AojApiException("Network error while requesting $url: ${e.message}", cause = e)
+                }
+            } catch (e: InterruptedException) {
+                Thread.currentThread().interrupt()
+                throw AojApiException("Request interrupted: $url", cause = e)
+            }
+        }
+        throw AojApiException("Request failed for $url: ${lastError?.message}", cause = lastError)
+    }
+
+    private fun executeBoundedGet(url: String, maxBytes: Int): Pair<Int, Pair<String, Boolean>> {
+        concurrencySemaphore.acquire()
+        try {
+            paceRequest()
+            val request = HttpRequest.newBuilder()
+                .uri(URI.create(url))
+                .timeout(Duration.ofSeconds(20))
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", "text/plain, */*;q=0.8")
+                .GET()
+                .build()
+
+            val response = httpClient.send(request, HttpResponse.BodyHandlers.ofInputStream())
+            val status = response.statusCode()
+            response.body().use { input ->
+                val buf = ByteArrayOutputStream()
+                val chunk = ByteArray(8192)
+                var total = 0
+                var truncated = false
+                while (true) {
+                    val toRead = minOf(chunk.size, (maxBytes + 1) - total)
+                    val n = input.read(chunk, 0, toRead)
+                    if (n <= 0) break
+                    if (total + n > maxBytes) {
+                        val keep = maxBytes - total
+                        if (keep > 0) buf.write(chunk, 0, keep)
+                        truncated = true
+                        break
+                    }
+                    buf.write(chunk, 0, n)
+                    total += n
+                }
+                return status to (buf.toString(StandardCharsets.UTF_8) to truncated)
+            }
+        } finally {
+            concurrencySemaphore.release()
+        }
+    }
+
     private fun paceRequest() {
         if (minRequestIntervalMs <= 0L) return
         val waitMs: Long
@@ -676,5 +826,8 @@ class AojApiClient(
         const val DEFAULT_MAX_GET_RETRIES = 2
         const val DEFAULT_RETRY_BASE_DELAY_MS = 500L
         const val DEFAULT_CACHE_TTL_MS = 5 * 60 * 1000L
+        const val DEFAULT_TESTCASE_PREVIEW_BYTES = 64 * 1024
+        private val UNAVAILABLE_TESTCASE_REGEX =
+            Regex("""^/\*\s*Test case #\d+ for problem .+ is not available\.\s*\*/$""")
     }
 }
