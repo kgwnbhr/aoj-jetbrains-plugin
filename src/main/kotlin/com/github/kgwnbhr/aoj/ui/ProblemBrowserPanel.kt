@@ -24,11 +24,13 @@ import com.intellij.ui.treeStructure.Tree
 import com.intellij.util.ui.JBUI
 import java.awt.BorderLayout
 import java.awt.FlowLayout
+import java.awt.Font
 import java.awt.event.MouseAdapter
 import java.awt.event.MouseEvent
 import javax.swing.JButton
 import javax.swing.JPanel
 import javax.swing.JTree
+import javax.swing.UIManager
 import javax.swing.event.TreeExpansionEvent
 import javax.swing.event.TreeWillExpandListener
 import javax.swing.tree.DefaultMutableTreeNode
@@ -251,8 +253,25 @@ class ProblemBrowserPanel(
         add(footer, BorderLayout.SOUTH)
 
         applyLocaleTexts(displayLanguage)
+        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
         updateSecondaryBar()
         loadCurrentMode(forceRefresh = false)
+    }
+
+    fun applyFontSize(fontSize: Int) {
+        val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        val f = clamped.toFloat()
+        val baseTreeFont = tree.font ?: UIManager.getFont("Tree.font") ?: Font(Font.SANS_SERIF, Font.PLAIN, clamped)
+        val derivedTreeFont = baseTreeFont.deriveFont(f)
+        tree.font = derivedTreeFont
+        tree.rowHeight = tree.getFontMetrics(derivedTreeFont).height + JBUI.scale(6)
+        statusLabel.font = statusLabel.font?.deriveFont(f)
+        searchField.font = searchField.font?.deriveFont(f)
+        arenaIdField.font = arenaIdField.font?.deriveFont(f)
+        tree.revalidate()
+        tree.repaint()
+        revalidate()
+        repaint()
     }
 
     fun setDisplayLanguage(lang: AojDisplayLanguage) {

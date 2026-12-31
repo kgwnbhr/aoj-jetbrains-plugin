@@ -160,6 +160,33 @@ class TestRunnerPanel(private val project: Project) : JBPanel<TestRunnerPanel>(B
         add(splitter, BorderLayout.CENTER)
 
         applyLocale(currentLang)
+        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
+    }
+
+    fun applyFontSize(fontSize: Int) {
+        val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        val uiSize = clamped.toFloat()
+        val monoSize = (clamped - 1).coerceAtLeast(AojSettingsState.MIN_FONT_SIZE)
+        val mono = Font(Font.MONOSPACED, Font.PLAIN, monoSize)
+
+        summaryLabel.font = summaryLabel.font?.deriveFont(uiSize)
+        inputTitleLabel.font = inputTitleLabel.font?.deriveFont(uiSize)
+        expectedTitleLabel.font = expectedTitleLabel.font?.deriveFont(uiSize)
+        actualTitleLabel.font = actualTitleLabel.font?.deriveFont(uiSize)
+        stderrTitleLabel.font = stderrTitleLabel.font?.deriveFont(uiSize)
+
+        inputArea.font = mono
+        expectedArea.font = mono
+        actualArea.font = mono
+        stderrArea.font = mono
+
+        val tableFont = (table.font ?: Font(Font.SANS_SERIF, Font.PLAIN, clamped)).deriveFont(uiSize)
+        table.font = tableFont
+        table.tableHeader?.font = tableFont
+        table.rowHeight = table.getFontMetrics(tableFont).height + JBUI.scale(6)
+
+        revalidate()
+        repaint()
     }
 
     fun applyLocale(lang: AojDisplayLanguage) {

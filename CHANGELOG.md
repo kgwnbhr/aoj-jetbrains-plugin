@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.0-beta.9] - 2026-12-31
+
+### Added
+- **Configurable font size**: Added a `Font size (px)` (`フォントサイズ (px)`) setting (`9`–`36` px, default `13` px) under `Settings → Tools → AOJ Companion`.
+- Changing the font size immediately scales text across all AOJ Tool Window views without restarting or re-fetching from the API: problem statement HTML (headings, body, tables, code blocks), problem browser tree & status bar, local test runner table & I/O panes, and submission verdict/history views.
+
 ## [0.1.0-beta.8] - 2026-12-31
 
 ### Improved

@@ -1,6 +1,8 @@
 package com.github.kgwnbhr.aoj.ui
 
 import com.github.kgwnbhr.aoj.api.AojProblemRef
+import com.github.kgwnbhr.aoj.settings.AojSettingsState
+import kotlin.math.roundToInt
 
 /**
  * Wraps raw AOJ HTML fragments into a self-contained HTML document styled for
@@ -10,7 +12,19 @@ object ProblemHtmlRenderer {
     private const val AOJ_ORIGIN = "https://onlinejudge.u-aizu.ac.jp"
     private val relativeSrcRegex = Regex("""(src|href)\s*=\s*(["'])(?!https?://|data:|mailto:|#)([^"']+)\2""", RegexOption.IGNORE_CASE)
 
-    fun render(problem: AojProblemRef, rawHtml: String, darkTheme: Boolean): String {
+    fun render(
+        problem: AojProblemRef,
+        rawHtml: String,
+        darkTheme: Boolean,
+        fontSize: Int = AojSettingsState.DEFAULT_FONT_SIZE,
+    ): String {
+        val basePx = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        val smallPx = (basePx - 1).coerceAtLeast(8)
+        val monoPx = (basePx - 1).coerceAtLeast(8)
+        val h1Px = (basePx * 1.38).roundToInt()
+        val h2Px = (basePx * 1.15).roundToInt()
+        val h3Px = (basePx * 1.08).roundToInt()
+
         val rewrittenBody = rewriteRelativeUrls(rawHtml)
         val bg = if (darkTheme) "#1e1f22" else "#ffffff"
         val fg = if (darkTheme) "#bcbec4" else "#1f2328"
@@ -42,13 +56,16 @@ object ProblemHtmlRenderer {
               <style>
                 body {
                   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
-                  font-size: 13px;
+                  font-size: ${basePx}px;
                   line-height: 1.65;
                   color: $fg;
                   background-color: $bg;
                   margin: 0;
                   padding: 14px 16px 28px 16px;
                   word-wrap: break-word;
+                }
+                p, li, td, th {
+                  font-size: ${basePx}px;
                 }
                 .aoj-meta {
                   background: $metaBg;
@@ -68,7 +85,7 @@ object ProblemHtmlRenderer {
                 }
                 .aoj-limits {
                   margin-top: 4px;
-                  font-size: 12px;
+                  font-size: ${smallPx}px;
                   color: $muted;
                 }
                 h1, h2, h3, h4 {
@@ -77,9 +94,9 @@ object ProblemHtmlRenderer {
                   padding-bottom: 4px;
                   margin-top: 18px;
                 }
-                h1 { font-size: 18px; }
-                h2 { font-size: 15px; }
-                h3 { font-size: 14px; border-bottom: none; }
+                h1 { font-size: ${h1Px}px; }
+                h2 { font-size: ${h2Px}px; }
+                h3 { font-size: ${h3Px}px; border-bottom: none; }
                 a { color: $link; }
                 pre {
                   background-color: $preBg;
@@ -88,7 +105,7 @@ object ProblemHtmlRenderer {
                   padding: 10px 12px;
                   overflow-x: auto;
                   font-family: "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
-                  font-size: 12px;
+                  font-size: ${monoPx}px;
                   line-height: 1.45;
                 }
                 code {
@@ -96,7 +113,7 @@ object ProblemHtmlRenderer {
                   padding: 1px 4px;
                   border-radius: 3px;
                   font-family: "JetBrains Mono", Menlo, Monaco, Consolas, monospace;
-                  font-size: 12px;
+                  font-size: ${monoPx}px;
                 }
                 table {
                   border-collapse: collapse;

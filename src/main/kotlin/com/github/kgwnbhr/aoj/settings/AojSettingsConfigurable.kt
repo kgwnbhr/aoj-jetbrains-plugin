@@ -11,6 +11,7 @@ import com.intellij.openapi.application.ModalityState
 import com.intellij.openapi.options.SearchableConfigurable
 import com.intellij.openapi.ui.ComboBox
 import com.intellij.openapi.ui.Messages
+import com.intellij.ui.JBIntSpinner
 import com.intellij.ui.components.JBCheckBox
 import com.intellij.ui.components.JBLabel
 import com.intellij.ui.components.JBScrollPane
@@ -33,6 +34,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
     private lateinit var authActionButton: JButton
     private lateinit var displayLangCombo: ComboBox<AojDisplayLanguage>
     private lateinit var languageCombo: ComboBox<LanguageProfile>
+    private lateinit var fontSizeSpinner: JBIntSpinner
     private lateinit var workspaceDirField: JBTextField
     private lateinit var organizeByCategoryCheck: JBCheckBox
     private lateinit var autoCreateGoModCheck: JBCheckBox
@@ -47,6 +49,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
 
     private lateinit var displayLangLabel: JBLabel
     private lateinit var defaultLangLabel: JBLabel
+    private lateinit var fontSizeLabel: JBLabel
     private lateinit var workspaceDirLabel: JBLabel
     private lateinit var compileCmdLabel: JBLabel
     private lateinit var runCmdLabel: JBLabel
@@ -71,6 +74,11 @@ class AojSettingsConfigurable : SearchableConfigurable {
 
         displayLangCombo = ComboBox(AojDisplayLanguage.entries.toTypedArray())
         languageCombo = ComboBox(LanguageProfiles.ALL.toTypedArray())
+        fontSizeSpinner = JBIntSpinner(
+            AojSettingsState.DEFAULT_FONT_SIZE,
+            AojSettingsState.MIN_FONT_SIZE,
+            AojSettingsState.MAX_FONT_SIZE,
+        )
         workspaceDirField = JBTextField()
         organizeByCategoryCheck = JBCheckBox()
         autoCreateGoModCheck = JBCheckBox()
@@ -84,6 +92,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
 
         displayLangLabel = JBLabel()
         defaultLangLabel = JBLabel()
+        fontSizeLabel = JBLabel()
         workspaceDirLabel = JBLabel()
         compileCmdLabel = JBLabel()
         runCmdLabel = JBLabel()
@@ -154,6 +163,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
             .addSeparator()
             .addLabeledComponent(displayLangLabel, displayLangCombo)
             .addLabeledComponent(defaultLangLabel, languageCombo)
+            .addLabeledComponent(fontSizeLabel, fontSizeSpinner)
             .addSeparator()
             .addLabeledComponent(workspaceDirLabel, workspaceDirField)
             .addComponent(organizeByCategoryCheck)
@@ -197,6 +207,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         refreshAccountStatus(lang)
         displayLangLabel.text = AojBundle.t(lang, "settings.label.displayLang")
         defaultLangLabel.text = AojBundle.t(lang, "settings.label.defaultLang")
+        fontSizeLabel.text = AojBundle.t(lang, "settings.label.fontSize")
         workspaceDirLabel.text = AojBundle.t(lang, "settings.label.workspaceDir")
         organizeByCategoryCheck.text = AojBundle.t(lang, "settings.check.organizeByCategory")
         autoCreateGoModCheck.text = AojBundle.t(lang, "settings.check.autoCreateGoMod")
@@ -222,6 +233,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         val selectedDisplay = selectedDisplayLanguage()
         return s.displayLanguageCode != selectedDisplay.code ||
             s.defaultLanguageId != selectedLang.id ||
+            s.effectiveFontSize() != fontSizeSpinner.number ||
             s.workspaceDir != workspaceDirField.text.trim() ||
             s.organizeByCategory != organizeByCategoryCheck.isSelected ||
             s.autoCreateGoMod != autoCreateGoModCheck.isSelected ||
@@ -240,9 +252,11 @@ class AojSettingsConfigurable : SearchableConfigurable {
         val selectedLang = languageCombo.selectedItem as? LanguageProfile ?: LanguageProfiles.GO
         val selectedDisplay = selectedDisplayLanguage()
         val langChanged = s.displayLanguageCode != selectedDisplay.code
+        val fontSizeChanged = s.effectiveFontSize() != fontSizeSpinner.number
         val acSettingChanged = s.defaultLanguageId != selectedLang.id ||
             s.trackAcByCurrentLanguageOnly != acCurrentLangOnlyCheck.isSelected
         s.defaultLanguageId = selectedLang.id
+        s.fontSize = fontSizeSpinner.number
         s.workspaceDir = workspaceDirField.text.trim().ifBlank { "aoj" }
         s.organizeByCategory = organizeByCategoryCheck.isSelected
         s.autoCreateGoMod = autoCreateGoModCheck.isSelected
@@ -257,6 +271,9 @@ class AojSettingsConfigurable : SearchableConfigurable {
         if (langChanged) {
             s.setDisplayLanguageAndNotify(selectedDisplay)
         }
+        if (fontSizeChanged) {
+            s.notifyFontSizeChanged()
+        }
         if (acSettingChanged) {
             s.notifySettingsChanged()
         }
@@ -267,6 +284,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         val lang = s.displayLanguage()
         displayLangCombo.selectedItem = lang
         languageCombo.selectedItem = s.defaultLanguageProfile()
+        fontSizeSpinner.number = s.effectiveFontSize()
         workspaceDirField.text = s.workspaceDir
         organizeByCategoryCheck.isSelected = s.organizeByCategory
         autoCreateGoModCheck.isSelected = s.autoCreateGoMod

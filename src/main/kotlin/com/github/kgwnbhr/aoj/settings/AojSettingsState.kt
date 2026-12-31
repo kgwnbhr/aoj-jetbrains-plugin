@@ -23,6 +23,7 @@ import java.util.concurrent.CopyOnWriteArrayList
 class AojSettingsState : PersistentStateComponent<AojSettingsState> {
     var displayLanguageCode: String = AojDisplayLanguage.JAPANESE.code
     var defaultLanguageId: String = LanguageProfiles.GO.id
+    var fontSize: Int = DEFAULT_FONT_SIZE
     var workspaceDir: String = "aoj"
     var organizeByCategory: Boolean = true
     var autoCreateGoMod: Boolean = true
@@ -41,6 +42,9 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
 
     @Transient
     private val settingsChangedListeners = CopyOnWriteArrayList<() -> Unit>()
+
+    @Transient
+    private val fontSizeListeners = CopyOnWriteArrayList<(Int) -> Unit>()
 
     fun addDisplayLanguageListener(listener: (AojDisplayLanguage) -> Unit) {
         displayLanguageListeners.add(listener)
@@ -67,6 +71,19 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
 
     fun notifySettingsChanged() {
         settingsChangedListeners.forEach { it() }
+    }
+
+    fun addFontSizeListener(listener: (Int) -> Unit) {
+        fontSizeListeners.add(listener)
+    }
+
+    fun removeFontSizeListener(listener: (Int) -> Unit) {
+        fontSizeListeners.remove(listener)
+    }
+
+    fun notifyFontSizeChanged() {
+        val size = effectiveFontSize()
+        fontSizeListeners.forEach { it(size) }
     }
 
     override fun getState(): AojSettingsState = this
@@ -100,9 +117,15 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
             profile.defaultTemplate
         }
 
+    fun effectiveFontSize(): Int = fontSize.coerceIn(MIN_FONT_SIZE, MAX_FONT_SIZE)
+
     fun parsedFloatTolerance(): Double? = floatTolerance.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
 
     companion object {
+        const val DEFAULT_FONT_SIZE = 13
+        const val MIN_FONT_SIZE = 9
+        const val MAX_FONT_SIZE = 36
+
         fun getInstance(): AojSettingsState =
             ApplicationManager.getApplication().getService(AojSettingsState::class.java)
     }

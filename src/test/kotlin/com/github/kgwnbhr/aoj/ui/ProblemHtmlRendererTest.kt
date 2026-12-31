@@ -32,4 +32,24 @@ class ProblemHtmlRendererTest {
         val light = ProblemHtmlRenderer.render(ref, "<p>Body</p>", darkTheme = false)
         assertTrue(light.contains("#ffffff"))
     }
+
+    @Test
+    fun scalesFontSizesFromConfiguredBaseSize() {
+        val ref = AojProblemRef(
+            problemId = "ITP1_1_B",
+            title = "X Cubic",
+            timeLimitSec = 1,
+            memoryLimitKb = 131072,
+        )
+        val large = ProblemHtmlRenderer.render(ref, "<p>Body</p>", darkTheme = false, fontSize = 18)
+        assertTrue(large.contains("font-size: 18px;"))
+        assertTrue(large.contains("h1 { font-size: 25px; }"))
+        assertTrue(large.contains("font-size: 17px;"))
+
+        val clampedSmall = ProblemHtmlRenderer.render(ref, "<p>Body</p>", darkTheme = false, fontSize = 2)
+        assertTrue(clampedSmall.contains("font-size: 9px;"))
+
+        val clampedLarge = ProblemHtmlRenderer.render(ref, "<p>Body</p>", darkTheme = false, fontSize = 99)
+        assertTrue(clampedLarge.contains("font-size: 36px;"))
+    }
 }

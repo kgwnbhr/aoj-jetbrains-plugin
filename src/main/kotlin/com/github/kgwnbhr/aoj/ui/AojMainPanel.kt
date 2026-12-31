@@ -63,6 +63,12 @@ class AojMainPanel(
         }
     }
 
+    private val fontSizeListener: (Int) -> Unit = { size ->
+        ApplicationManager.getApplication().invokeLater {
+            applyFontSize(size)
+        }
+    }
+
     init {
         Disposer.register(parentDisposable, this)
 
@@ -111,7 +117,9 @@ class AojMainPanel(
         AojApiService.getInstance().addAuthListener(authListener)
         AojSettingsState.getInstance().addDisplayLanguageListener(languageListener)
         AojSettingsState.getInstance().addSettingsChangedListener(settingsListener)
+        AojSettingsState.getInstance().addFontSizeListener(fontSizeListener)
         applyLocale(currentLang)
+        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
 
         if (!AojAuthService.getInstance().isLoggedIn()) {
             ApplicationManager.getApplication().executeOnPooledThread {
@@ -140,6 +148,17 @@ class AojMainPanel(
         testRunnerPanel.applyLocale(lang)
         submissionPanel.applyLocale(lang)
 
+        revalidate()
+        repaint()
+    }
+
+    fun applyFontSize(fontSize: Int) {
+        val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        activeProblemLabel.font = activeProblemLabel.font?.deriveFont(clamped.toFloat())
+        browserPanel.applyFontSize(clamped)
+        viewerPanel.applyFontSize(clamped)
+        testRunnerPanel.applyFontSize(clamped)
+        submissionPanel.applyFontSize(clamped)
         revalidate()
         repaint()
     }
@@ -193,5 +212,6 @@ class AojMainPanel(
         AojApiService.getInstance().removeAuthListener(authListener)
         AojSettingsState.getInstance().removeDisplayLanguageListener(languageListener)
         AojSettingsState.getInstance().removeSettingsChangedListener(settingsListener)
+        AojSettingsState.getInstance().removeFontSizeListener(fontSizeListener)
     }
 }

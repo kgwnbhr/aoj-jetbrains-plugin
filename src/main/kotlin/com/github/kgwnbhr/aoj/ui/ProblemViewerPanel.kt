@@ -24,7 +24,10 @@ class ProblemViewerPanel(
 
     private val api get() = AojApiService.getInstance().client
     private var currentProblem: AojProblemRef? = null
+    private var lastLoadedDescription: AojProblemDescription? = null
+    private var lastPlaceholderMessage: String? = null
     private var displayLanguage: AojDisplayLanguage = AojSettingsState.getInstance().displayLanguage()
+    private var currentFontSize: Int = AojSettingsState.getInstance().effectiveFontSize()
 
     private val jcefView: HtmlViewHandle? = JcefHtmlViewFactory.tryCreate(this)
 
@@ -63,8 +66,23 @@ class ProblemViewerPanel(
         }
     }
 
+    fun applyFontSize(fontSize: Int) {
+        val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        if (currentFontSize == clamped) return
+        currentFontSize = clamped
+        val prob = currentProblem
+        val desc = lastLoadedDescription
+        if (prob != null && desc != null) {
+            val htmlDoc = ProblemHtmlRenderer.render(prob, desc.html, !JBColor.isBright(), currentFontSize)
+            setHtml(htmlDoc)
+        } else {
+            lastPlaceholderMessage?.let { renderPlaceholder(it) }
+        }
+    }
+
     fun loadProblem(problem: AojProblemRef, forceRefresh: Boolean = false) {
         currentProblem = problem
+        lastLoadedDescription = null
         val lang = displayLanguage
         renderPlaceholder(AojBundle.t(lang, "viewer.placeholder.loading", problem.effectiveProblemId))
 
@@ -84,11 +102,11 @@ class ProblemViewerPanel(
                     }
                 }
 
-                val darkTheme = !JBColor.isBright()
-                val htmlDoc = ProblemHtmlRenderer.render(problem, desc.html, darkTheme)
-
                 ApplicationManager.getApplication().invokeLater {
                     if (currentProblem?.effectiveProblemId == problem.effectiveProblemId) {
+                        lastLoadedDescription = desc
+                        lastPlaceholderMessage = null
+                        val htmlDoc = ProblemHtmlRenderer.render(problem, desc.html, !JBColor.isBright(), currentFontSize)
                         setHtml(htmlDoc)
                         onDescriptionLoaded(problem, desc)
                     }
@@ -102,13 +120,14 @@ class ProblemViewerPanel(
     }
 
     private fun renderPlaceholder(message: String) {
+        lastPlaceholderMessage = message
         val darkTheme = !JBColor.isBright()
         val bg = if (darkTheme) "#1e1f22" else "#ffffff"
         val fg = if (darkTheme) "#9aa0a6" else "#57606a"
         setHtml(
             """
             <!DOCTYPE html>
-            <html><body style="background:$bg;color:$fg;font-family:sans-serif;padding:16px;font-size:13px;">
+            <html><body style="background:$bg;color:$fg;font-family:sans-serif;padding:16px;font-size:${currentFontSize}px;">
             <p>$message</p>
             </body></html>
             """.trimIndent(),

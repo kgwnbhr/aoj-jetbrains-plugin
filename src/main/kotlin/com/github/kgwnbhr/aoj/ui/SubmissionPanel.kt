@@ -122,6 +122,26 @@ class SubmissionPanel(
         add(splitter, BorderLayout.CENTER)
 
         applyLocale(currentLang)
+        applyFontSize(AojSettingsState.getInstance().effectiveFontSize())
+    }
+
+    fun applyFontSize(fontSize: Int) {
+        val clamped = fontSize.coerceIn(AojSettingsState.MIN_FONT_SIZE, AojSettingsState.MAX_FONT_SIZE)
+        val uiSize = clamped.toFloat()
+        val monoSize = (clamped - 1).coerceAtLeast(AojSettingsState.MIN_FONT_SIZE)
+
+        targetLabel.font = targetLabel.font?.deriveFont(uiSize)
+        verdictSummaryLabel.font = verdictSummaryLabel.font?.deriveFont(uiSize)
+        historyTitleLabel.font = historyTitleLabel.font?.deriveFont(uiSize)
+        verdictDetailsArea.font = Font(Font.MONOSPACED, Font.PLAIN, monoSize)
+
+        val tableFont = (historyTable.font ?: Font(Font.SANS_SERIF, Font.PLAIN, clamped)).deriveFont(uiSize)
+        historyTable.font = tableFont
+        historyTable.tableHeader?.font = tableFont
+        historyTable.rowHeight = historyTable.getFontMetrics(tableFont).height + JBUI.scale(6)
+
+        revalidate()
+        repaint()
     }
 
     fun applyLocale(lang: AojDisplayLanguage) {
