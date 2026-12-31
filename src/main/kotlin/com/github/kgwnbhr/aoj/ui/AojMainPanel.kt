@@ -42,11 +42,13 @@ class AojMainPanel(
     private val viewerPanel: ProblemViewerPanel
     private val testRunnerPanel: TestRunnerPanel
     private val submissionPanel: SubmissionPanel
+    private val solutionsPanel: SolutionsPanel
 
     private val authListener: (AojUser?) -> Unit = { _ ->
         ApplicationManager.getApplication().invokeLater {
             browserPanel.refreshAfterAuthOrAc()
             submissionPanel.refreshHistory()
+            solutionsPanel.onStateChanged()
         }
     }
 
@@ -60,6 +62,7 @@ class AojMainPanel(
         ApplicationManager.getApplication().invokeLater {
             submissionPanel.syncDefaultLanguage()
             browserPanel.refreshAfterAuthOrAc()
+            solutionsPanel.onStateChanged()
         }
     }
 
@@ -73,9 +76,13 @@ class AojMainPanel(
         Disposer.register(parentDisposable, this)
 
         testRunnerPanel = TestRunnerPanel(project)
+        solutionsPanel = SolutionsPanel(project, parentDisposable = this)
         submissionPanel = SubmissionPanel(
             project = project,
-            onAccepted = { browserPanel.refreshAfterAuthOrAc() },
+            onAccepted = {
+                browserPanel.refreshAfterAuthOrAc()
+                solutionsPanel.onStateChanged()
+            },
             onRequireLogin = { showLoginDialog() },
         )
         viewerPanel = ProblemViewerPanel(
@@ -104,6 +111,15 @@ class AojMainPanel(
         tabs.addTab(AojBundle.t(currentLang, "main.tab.problem"), viewerPanel)
         tabs.addTab(AojBundle.t(currentLang, "main.tab.test"), testRunnerPanel)
         tabs.addTab(AojBundle.t(currentLang, "main.tab.submit"), submissionPanel)
+        tabs.addTab(AojBundle.t(currentLang, "main.tab.solutions"), solutionsPanel)
+
+        tabs.addChangeListener {
+            if (tabs.selectedComponent === solutionsPanel) {
+                solutionsPanel.onTabActivated()
+            } else {
+                solutionsPanel.onTabDeactivated()
+            }
+        }
 
         settingsButton.addActionListener {
             ShowSettingsUtil.getInstance().showSettingsDialog(project, AojSettingsConfigurable::class.java)
@@ -139,6 +155,7 @@ class AojMainPanel(
         tabs.setTitleAt(1, AojBundle.t(lang, "main.tab.problem"))
         tabs.setTitleAt(2, AojBundle.t(lang, "main.tab.test"))
         tabs.setTitleAt(3, AojBundle.t(lang, "main.tab.submit"))
+        tabs.setTitleAt(4, AojBundle.t(lang, "main.tab.solutions"))
 
         if (selectedProblem == null) {
             activeProblemLabel.text = AojBundle.t(lang, "main.problem.none")
@@ -148,6 +165,7 @@ class AojMainPanel(
         viewerPanel.setDisplayLanguage(lang)
         testRunnerPanel.applyLocale(lang)
         submissionPanel.applyLocale(lang)
+        solutionsPanel.applyLocale(lang)
 
         revalidate()
         repaint()
@@ -167,6 +185,7 @@ class AojMainPanel(
         viewerPanel.applyFontSize(probClamped)
         testRunnerPanel.applyFontSize(uiClamped)
         submissionPanel.applyFontSize(uiClamped)
+        solutionsPanel.applyFontSize(uiClamped)
         revalidate()
         repaint()
     }
@@ -189,6 +208,7 @@ class AojMainPanel(
         viewerPanel.loadProblem(problem)
         testRunnerPanel.setProblem(problem)
         submissionPanel.setProblem(problem)
+        solutionsPanel.setProblem(problem)
 
         if (switchToViewer) {
             tabs.selectedComponent = viewerPanel

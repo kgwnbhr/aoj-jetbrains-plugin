@@ -219,6 +219,39 @@ class AojApiClientTest {
             respond(ex, 200, "/* Test case #1 for problem PRIVATE_1 is not available. */")
         }
 
+        server.createContext("/api/solutions/problems/ITP1_1_B/lang/Go/rating") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                [
+                  {"judgeId": 7001, "userId": "hidden_user", "problemId": "ITP1_1_B", "language": "Go", "version": "1.22", "cpuTime": 0, "memory": 1200, "codeSize": 80, "policy": "private", "rating": 99.0},
+                  {"judgeId": 7002, "userId": "alice", "problemId": "ITP1_1_B", "language": "Go", "version": "1.22", "cpuTime": 0, "memory": 1100, "codeSize": 95, "policy": "public", "rating": 42.5},
+                  {"judgeId": 7003, "userId": "bob", "problemId": "ITP1_1_B", "language": "Go", "version": "1.21", "cpuTime": 1, "memory": 900, "codeSize": 72, "policy": "public", "rating": 18.0}
+                ]
+                """.trimIndent(),
+            )
+        }
+        server.createContext("/api/reviews/7002") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "judgeId": 7002,
+                  "userId": "alice",
+                  "problemId": "ITP1_1_B",
+                  "language": "Go",
+                  "cpuTime": 0,
+                  "memory": 1100,
+                  "policy": "public",
+                  "sourceCode": "package main\nimport \"fmt\"\nfunc main() { var x int; fmt.Scan(&x); fmt.Println(x*x*x) }\n",
+                  "reviewed": 5
+                }
+                """.trimIndent(),
+            )
+        }
+
         server.createContext("/analytic/solution_records/users/alice/languages/Go") { ex ->
             respond(
                 ex,
@@ -388,6 +421,29 @@ class AojApiClientTest {
         assertTrue(priv.unavailable)
         assertNull(priv.input)
         assertNull(priv.output)
+    }
+
+    @Test
+    fun fetchesOnlyPublicSolutionsAndLoadsReviewSourceCode() {
+        val publicSols = client.getPublicSolutions("ITP1_1_B", "Go", byRating = true)
+        assertEquals(listOf(7002L, 7003L), publicSols.map { it.judgeId })
+        assertTrue(publicSols.all { it.isPublic })
+
+        val bySize = com.github.kgwnbhr.aoj.ui.SolutionsPanel.sortSolutions(
+            publicSols,
+            com.github.kgwnbhr.aoj.ui.SolutionSortOrder.CODE_SIZE,
+        )
+        assertEquals(listOf(7003L, 7002L), bySize.map { it.judgeId })
+
+        val byMem = com.github.kgwnbhr.aoj.ui.SolutionsPanel.sortSolutions(
+            publicSols,
+            com.github.kgwnbhr.aoj.ui.SolutionSortOrder.MEMORY,
+        )
+        assertEquals(listOf(7003L, 7002L), byMem.map { it.judgeId })
+
+        val review = client.getSolutionReview(7002L)
+        assertTrue(review.isPublic)
+        assertTrue(review.sourceCode.contains("fmt.Println(x*x*x)"))
     }
 
     private fun respond(exchange: com.sun.net.httpserver.HttpExchange, code: Int, body: String) {

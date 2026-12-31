@@ -324,6 +324,49 @@ data class AojJudgeTestCaseData(
     val unavailable: Boolean = false,
 )
 
+data class AojSolutionSummary(
+    val judgeId: Long = 0L,
+    val userId: String = "",
+    val problemId: String = "",
+    val language: String = "",
+    val version: String = "",
+    val submissionDate: Long = 0L,
+    val judgeDate: Long = 0L,
+    val cpuTime: Int = 0,
+    val memory: Int = 0,
+    val codeSize: Int = 0,
+    val policy: String = "",
+    val rating: Double = -1.0,
+    val review: Int = -1,
+) {
+    val isPublic: Boolean
+        get() = policy.equals("public", ignoreCase = true)
+
+    fun formattedCpuTime(): String = String.format("%.2f s", cpuTime / 100.0)
+
+    fun formattedMemory(): String = "$memory KB"
+
+    fun formattedCodeSize(): String = "$codeSize B"
+
+    fun formattedRating(): String = if (rating >= 0.0) String.format("%.1f", rating) else "-"
+}
+
+data class AojSolutionReview(
+    val judgeId: Long = 0L,
+    val userId: String = "",
+    val problemId: String = "",
+    val language: String = "",
+    val cpuTime: Int = 0,
+    val memory: Int = 0,
+    val submissionDate: Long = 0L,
+    val policy: String = "",
+    val sourceCode: String = "",
+    val reviewed: Int = 0,
+) {
+    val isPublic: Boolean
+        get() = policy.equals("public", ignoreCase = true)
+}
+
 data class AojVerdict(
     val judgeId: Long = 0L,
     val compileError: String? = null,

@@ -478,6 +478,40 @@ class AojApiClient(
     }
 
     /**
+     * Fetches public accepted solutions for [problemId] in [aojLanguage] from AOJ Main API.
+     * Private solutions are always filtered out.
+     */
+    fun getPublicSolutions(
+        problemId: String,
+        aojLanguage: String,
+        byRating: Boolean = true,
+        size: Int = 50,
+        forceRefresh: Boolean = false,
+    ): List<AojSolutionSummary> {
+        if (problemId.isBlank() || aojLanguage.isBlank()) return emptyList()
+        val cappedSize = size.coerceIn(1, 100)
+        val mode = if (byRating) "rating" else "default"
+        return cached("solutions:$problemId:$aojLanguage:$mode:$cappedSize", forceRefresh) {
+            val suffix = if (byRating) "/rating" else ""
+            val url = "$apiBaseUrl/solutions/problems/${encodePath(problemId)}/lang/${encodePath(aojLanguage)}$suffix?page=0&size=$cappedSize"
+            val raw = sendRequest("GET", url, retryable = true)
+            val listType = object : TypeToken<List<AojSolutionSummary>>() {}.type
+            val all = gson.fromJson<List<AojSolutionSummary>>(raw, listType) ?: emptyList()
+            all.filter { it.isPublic }
+        }
+    }
+
+    /**
+     * Fetches a single public solution's source code via AOJ Review API on demand.
+     */
+    fun getSolutionReview(judgeId: Long, forceRefresh: Boolean = false): AojSolutionReview =
+        cached("review:$judgeId", forceRefresh) {
+            val raw = sendRequest("GET", "$apiBaseUrl/reviews/$judgeId", retryable = true)
+            gson.fromJson(raw, AojSolutionReview::class.java)
+                ?: throw AojApiException("Empty review response for judgeId=$judgeId")
+        }
+
+    /**
      * Fetches judge testcase metadata (serial, name, inputSize, outputSize) from AOJ Data API.
      */
     fun getTestCaseHeaders(problemId: String, forceRefresh: Boolean = false): List<AojTestCaseHeader> {

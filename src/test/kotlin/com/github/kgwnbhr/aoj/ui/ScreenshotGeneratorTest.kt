@@ -176,9 +176,26 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
             }
             captureComponent(mainPanel, outDir.resolve("04-submit.png").toFile())
 
+            // 5. Capture Solutions tab (unlocked right after AC above!)
+            com.intellij.openapi.application.ApplicationManager.getApplication().invokeAndWait(
+                {
+                    tabs.selectedIndex = 4
+                    layoutRecursively(mainPanel)
+                },
+                com.intellij.openapi.application.ModalityState.nonModal(),
+            )
+            pumpEdt(1200)
+            SwingUtilities.invokeAndWait {
+                layoutRecursively(mainPanel)
+            }
+            captureComponent(mainPanel, outDir.resolve("05-solutions.png").toFile())
+
             tempDir.toFile().deleteRecursively()
         } finally {
-            Disposer.dispose(disposable)
+            com.intellij.openapi.application.ApplicationManager.getApplication().invokeAndWait(
+                { Disposer.dispose(disposable) },
+                com.intellij.openapi.application.ModalityState.any(),
+            )
         }
     }
 
@@ -367,6 +384,38 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
                   {"judgeId":12000101,"userId":"demo_user","problemId":"ITP1_1_B","submissionDate":1798709400000,"language":"Go","status":4,"cpuTime":1,"memory":3240,"accuracy":"4/4"},
                   {"judgeId":12000084,"userId":"demo_user","problemId":"ITP1_1_B","submissionDate":1798709100000,"language":"Go","status":1,"cpuTime":0,"memory":3180,"accuracy":"2/4"}
                 ]
+                """.trimIndent(),
+            )
+        }
+
+        srv.createContext("/api/solutions/problems/ITP1_1_B/lang/Go/rating") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                [
+                  {"judgeId": 12000101, "userId": "demo_author", "problemId": "ITP1_1_B", "language": "Go", "version": "1.22", "cpuTime": 0, "memory": 1120, "codeSize": 108, "policy": "public", "rating": 48.2},
+                  {"judgeId": 12000102, "userId": "gopher_dev", "problemId": "ITP1_1_B", "language": "Go", "version": "1.22", "cpuTime": 0, "memory": 1148, "codeSize": 96, "policy": "public", "rating": 35.6}
+                ]
+                """.trimIndent(),
+            )
+        }
+        srv.createContext("/api/reviews/12000101") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "judgeId": 12000101,
+                  "userId": "demo_author",
+                  "problemId": "ITP1_1_B",
+                  "language": "Go",
+                  "cpuTime": 0,
+                  "memory": 1120,
+                  "policy": "public",
+                  "sourceCode": "package main\n\nimport \"fmt\"\n\nfunc main() {\n\tvar x int\n\tfmt.Scan(&x)\n\tfmt.Println(x * x * x)\n}\n",
+                  "reviewed": 12
+                }
                 """.trimIndent(),
             )
         }

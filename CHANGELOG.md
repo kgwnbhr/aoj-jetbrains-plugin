@@ -1,5 +1,13 @@
 # Changelog
 
+## [0.1.0-beta.14] - 2027-01-01
+
+### Added
+- **AC-gated Solutions tab (`解答例` / `Solutions`)**:
+  - Added a **`Solutions`** (`解答例`) tab to browse public accepted solutions in the same programming language via AOJ Main API (`/api/solutions/problems/{id}/lang/{lang}` and `/rating`) and Review API (`/api/reviews/{judgeId}`).
+  - Strictly gated behind solved (`AC`) status: unsolved problems, logged-out sessions, and Arena (contest) problems remain locked and make zero solution API calls; achieving `AC` unlocks the tab immediately.
+  - Supports sorting by **AOJ Rating**, **Fastest (CPU)**, **Shortest (Size)**, and **Lowest Memory**, displays only `public` solutions, and renders selected source code on demand in a read-only IntelliJ syntax-highlighted viewer synced with the control font size setting.
+
 ## [0.1.0-beta.13] - 2026-12-31
 
 ### Added
