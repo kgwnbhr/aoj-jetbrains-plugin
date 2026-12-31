@@ -1,0 +1,74 @@
+package com.github.kgwnbhr.aoj.settings
+
+import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
+import com.github.kgwnbhr.aoj.language.LanguageProfile
+import com.github.kgwnbhr.aoj.language.LanguageProfiles
+import com.intellij.openapi.application.ApplicationManager
+import com.intellij.openapi.components.PersistentStateComponent
+import com.intellij.openapi.components.Service
+import com.intellij.openapi.components.State
+import com.intellij.openapi.components.Storage
+import com.intellij.util.xmlb.XmlSerializerUtil
+
+/**
+ * Application-level plugin settings.
+ * Credentials (passwords) are NEVER stored here; they are managed exclusively via PasswordSafe.
+ */
+@Service(Service.Level.APP)
+@State(
+    name = "AojCompanionSettings",
+    storages = [Storage("aojCompanion.xml")],
+)
+class AojSettingsState : PersistentStateComponent<AojSettingsState> {
+    var displayLanguageCode: String = AojDisplayLanguage.JAPANESE.code
+    var defaultLanguageId: String = LanguageProfiles.GO.id
+    var workspaceDir: String = "aoj"
+    var organizeByCategory: Boolean = true
+    var autoCreateGoMod: Boolean = true
+    var customCompileCommand: String = ""
+    var customRunCommand: String = ""
+    var customTemplate: String = ""
+    var ignoreTrailingWhitespace: Boolean = true
+    var floatTolerance: String = ""
+    var confirmBeforeSubmit: Boolean = true
+    var savedUsername: String = ""
+    var extraPathEntries: String = ""
+
+    override fun getState(): AojSettingsState = this
+
+    override fun loadState(state: AojSettingsState) {
+        XmlSerializerUtil.copyBean(state, this)
+    }
+
+    fun displayLanguage(): AojDisplayLanguage = AojDisplayLanguage.fromCode(displayLanguageCode)
+
+    fun defaultLanguageProfile(): LanguageProfile = LanguageProfiles.findById(defaultLanguageId)
+
+    fun effectiveCompileCommand(profile: LanguageProfile): String =
+        if (profile.id == defaultLanguageId && customCompileCommand.isNotBlank()) {
+            customCompileCommand.trim()
+        } else {
+            profile.compileCommand
+        }
+
+    fun effectiveRunCommand(profile: LanguageProfile): String =
+        if (profile.id == defaultLanguageId && customRunCommand.isNotBlank()) {
+            customRunCommand.trim()
+        } else {
+            profile.runCommand
+        }
+
+    fun effectiveTemplate(profile: LanguageProfile): String =
+        if (profile.id == defaultLanguageId && customTemplate.isNotBlank()) {
+            customTemplate
+        } else {
+            profile.defaultTemplate
+        }
+
+    fun parsedFloatTolerance(): Double? = floatTolerance.trim().toDoubleOrNull()?.takeIf { it >= 0.0 }
+
+    companion object {
+        fun getInstance(): AojSettingsState =
+            ApplicationManager.getApplication().getService(AojSettingsState::class.java)
+    }
+}

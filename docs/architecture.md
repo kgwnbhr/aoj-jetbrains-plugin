@@ -78,24 +78,25 @@ com.github.kgwnbhr.aoj
 
 ### Phase 1: リポジトリ構築 & API クライアント基盤
 - [x] IntelliJ Platform Plugin 2.x プロジェクト初期化
-- [ ] JDK 21 / Gradle Wrapper 環境整備と `runIde` 起動確認
-- [ ] AOJ API クライアント実装（Courses / Problems / Descriptions / Samples）とユニットテスト
+- [x] JDK 21 / Gradle Wrapper 環境整備とビルド・テスト通過確認
+- [x] AOJ API クライアント実装（Courses / Challenges / Problems / Arenas / Descriptions / Samples / Auth / Submissions / Verdicts）とモックサーバー単体テスト
 
 ### Phase 2: コース・問題ブラウザ & 問題文ビューア
-- [ ] Tool Window に Courses / Challenges / 問題 ID 検索ツリーを実装
-- [ ] JCEF による問題文（日本語 / 英語切替、数式レンダリング）ビューア実装
+- [x] Tool Window に Courses / Challenges / Arena / Search ブラウザ実装
+- [x] JCEF（およびフォールバック）によるライト/ダークテーマ対応の問題文ビューア実装
 
 ### Phase 3: ワークスペース生成 & ローカルサンプルテスト実行
-- [ ] Go 言語テンプレート生成（問題 ID に応じたファイル配置・メタデータ管理）
-- [ ] サンプルテストケース取得（API + HTML フォールバック）
-- [ ] ローカル実行エンジン（タイムアウト制御・標準出力比較・Diff 表示・カスタムケース対応）
+- [x] Go 言語テンプレート生成（カテゴリ別・Arena パス配置・`go.mod` 自動生成・問題 ID 自動検出）
+- [x] サンプルテストケース取得（Data API + HTML フォールバック）
+- [x] ローカル実行エンジン（コンパイル1回実行・タイムアウト強制終了・出力比較・Diff Viewer・カスタムケース対応）
 
 ### Phase 4: AOJ 認証・提出・ジャッジ結果 & 進捗管理
-- [ ] `PasswordSafe` を用いたログイン / セッション管理
-- [ ] エディタ上のコード提出と Verdict リアルタイムポーリング
-- [ ] ユーザーの AC 済みステータス取得と問題ツリーへの進捗反映
+- [x] `PasswordSafe` を用いたログイン / セッション復元 / ログアウト管理
+- [x] 確認ダイアログ・二重送信ガード付きのコード提出と段階的 Verdict ポーリング＆履歴表示
+- [x] AC 済みステータス表示・フィルタリング
 
 ### Phase 5: プロコン（Arena）支援 & マルチ言語拡張
-- [ ] Arena（コンテスト）一覧・問題取得・コンテスト提出フロー対応
-- [ ] ユーザー設定画面（デフォルト言語、カスタムテンプレート、作業ディレクトリ構造、実行コマンド）
-- [ ] Go 以外の言語プロファイル（C++, Python, Rust, Java 等）のプリセット追加
+- [x] Arena 一覧・Arena ID 直接読込・アリーナ問題提出対応
+- [x] ユーザー設定画面（`Settings → Tools → AOJ Companion`）と Tools メニューアクション
+- [x] Go 以外の言語プロファイル（C++23, Python 3, Rust, Java）プリセット追加
+- [ ] 実機 GoLand でのユーザー動作確認フィードバック反映・JetBrains Marketplace 公開準備

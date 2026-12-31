@@ -1,79 +1,67 @@
-# AOJ for JetBrains (`aoj-jetbrains-plugin`)
+# AOJ Companion (`aoj-jetbrains-plugin`)
 
-[Aizu Online Judge (AOJ)](https://onlinejudge.u-aizu.ac.jp/) の既存コース学習およびプログラミングコンテスト参加を、GoLand をはじめとする JetBrains IDE 上で完結させるための**非公式** IntelliJ Platform プラグインです。
+[Aizu Online Judge (AOJ)](https://onlinejudge.u-aizu.ac.jp/) の既存コース学習およびプログラミングコンテスト（Arena / Challenges）参加を、GoLand をはじめとする JetBrains IDE 上で完結させるための**非公式**プラグインです。
 
 > **免責・利用方針**: 本プラグインは会津大学および Aizu Online Judge とは無関係の非公式サードパーティ製ツール（無料・非商用・学習支援目的）です。問題文・画像・テストケース等のコンテンツは本リポジトリおよびプラグインバイナリに一切同梱せず、ユーザー操作に応じて AOJ 公式 API からオンデマンドで取得します。
 
-## 設計方針
+## 主な機能
 
-- **マルチ JetBrains IDE 対応**: `com.intellij.modules.platform` のみを必須依存とすることで、GoLand だけでなく IntelliJ IDEA / CLion / RustRover / PyCharm など幅広い JetBrains IDE で動作します。
-- **Go 言語ファースト & マルチ言語拡張可能**: 初期リリースでは Go 言語でのテンプレート生成・ローカルテスト実行・AOJ 提出を第一級サポートしつつ、言語プロファイル設定によって他言語（C++, Python, Rust, Java 等）にも対応できる構造にします。
-- **学習とコンテストの両立**: Courses（ITP1, ALDS1, DSL 等）の体系的な学習と、Challenges / コンテスト（Arena 等）での素早い問題取得・検証・提出の両方をサポートします。
+1. **問題ブラウザ（`AOJ` Tool Window → `Browse` タブ）**
+   - **Courses**: コース（ITP1, ALDS1, DSL 等）→ トピック → 問題のオンデマンドツリー表示、AC 進捗表示
+   - **Challenges**: JOI / PCK / ICPC / JAG 等の大分類・中分類 → コンテスト / Day → 問題一覧
+   - **Arena (Contests)**: 開催中・予定・終了済みアリーナ一覧および Arena ID 直接入力による問題取得
+   - **Search / Volumes**: 問題 ID・タイトルキーワード検索および Volume 閲覧
+   - ステータスフィルタ（All / Unsolved / Solved）
+2. **問題文ビューア（`Problem` タブ）**
+   - 日本語 / 英語切替（欠落時は自動フォールバック）
+   - IDE のライト / ダークテーマに追従した HTML 表示（JCEF ベース、非対応環境は Swing HTML フォールバック）
+   - 問題ページをブラウザで開くリンク、コード作成ショートカット
+3. **テンプレート生成 & ローカルテスト実行（`Test` タブ）**
+   - **Go 言語ファースト**（`main.go` テンプレート展開・`go.mod` 自動生成対応・1問1ディレクトリ配置で `package main` 重複を回避）
+   - **マルチ言語プリセット**（Go / C++23 / Python 3 / Rust / Java）およびコマンド・テンプレートのカスタマイズ対応
+   - サンプルテストケースの自動取得（Data API + 問題文 HTML フォールバック）とカスタムケース追加・編集
+   - コンパイル1回＋全ケース実行、タイムアウト強制停止（TLE 判定）、AC / WA / TLE / RE / CE 判定
+   - IntelliJ 標準の **Diff Viewer** による Expected vs Actual 比較
+4. **AOJ アカウント連携 & 提出（`Submit` タブ）**
+   - HTTPS セッション認証（`https://onlinejudge.u-aizu.ac.jp/api/`）＋ IntelliJ `PasswordSafe` による安全な資格情報保管
+   - 提出前確認ダイアログ・二重送信防止ガード
+   - 通常問題・Arena 問題の両方への提出と、ジャッジ結果（Verdict・CPU 時間・メモリ・ケース別結果・CE/RE 詳細）の段階的ポーリング表示
+   - 選択中問題の自分の提出履歴表示
+5. **設定 & クイックアクション**
+   - **Settings → Tools → AOJ Companion** でデフォルト言語・作業ディレクトリ・カスタムコマンド・テンプレート・比較オプション（末尾空白無視、浮動小数点許容誤差）・追加 PATH を設定可能
+   - **Tools → AOJ Companion** メニュー（キーマップ割当可能）から `Run AOJ Samples` / `Submit to AOJ` を直接実行
 
-## 想定している主な機能
+## プラグインのインストール方法（ZIP 配布）
 
-1. **問題ブラウザ（Tool Window）**
-   - コース一覧（Courses）→ トピック → 問題のツリー表示
-   - 問題 ID / カテゴリ（Challenges / Volumes）検索、コンテスト（Arena）問題の取得
-   - AC 済み・未挑戦などの進捗ステータス表示
-2. **問題文ビューア**
-   - 日本語 / 英語の問題文表示（JCEF ベースで HTML・数式・表を綺麗に描画）
-   - 実行時間制限・メモリ制限・入出力サンプルの確認
-3. **ワークスペース生成 & ローカルテスト実行**
-   - 問題ごとのディレクトリ / テンプレートコード自動生成（Go は `main.go` + `go.mod` 等）
-   - サンプル入出力の自動取得と一括実行・差分（Diff）比較（AC / WA / TLE / RE 判定）
-   - カスタムテストケースの追加実行
-4. **AOJ アカウント連携 & 提出**
-   - セッション認証（資格情報は IntelliJ の `PasswordSafe` で安全に保管）
-   - ワンクリック提出とジャッジ結果（Verdict・実行時間・メモリ・ケース詳細）の自動ポーリング表示
+1. `./gradlew buildPlugin`（または GitHub Actions / Releases）から生成された `aoj-jetbrains-plugin-<version>.zip` を取得します。
+2. GoLand（または IntelliJ IDEA / CLion / RustRover / PyCharm 等の JetBrains IDE 2024.3 以降）を開きます。
+3. **Settings (Preferences) → Plugins → ⚙️ → Install Plugin from Disk...** を選び、ZIP ファイルを指定します。
+4. IDE を再起動すると、右側のサイドバーに **AOJ** ツールウィンドウが表示されます。
 
-## 開発環境要件
+## 開発・ビルド手順
 
-- **JDK 21**（IntelliJ Platform 2024.3+ 向けビルドに必須）
-- **Gradle 9.x**（IntelliJ Platform Gradle Plugin `2.20.1` 対応）
-- （Go のローカル実行テストを行う場合）**Go ツールチェイン**
+### 要件
+- **JDK 21**
+- （Go のローカルテスト実行を行う場合）Go ツールチェイン
 
-### セットアップ例（macOS / Homebrew）
-
-```bash
-brew install openjdk@21 gradle
-```
-
-Gradle Wrapper を生成する場合：
-
-```bash
-gradle wrapper --gradle-version=9.4.0
-```
-
-## ビルド・動作確認コマンド
-
-### 1. デフォルト（IntelliJ IDEA Community サンドボックス）で起動
+### コマンド
 
 ```bash
+# ユニットテスト実行（モックサーバー使用、本番 AOJ にはアクセスしません）
+./gradlew test
+
+# 配布用プラグイン ZIP 生成 (build/distributions/aoj-jetbrains-plugin-*.zip)
+./gradlew buildPlugin
+
+# IntelliJ IDEA Community サンドボックスで動作確認
 ./gradlew runIde
-```
 
-### 2. ローカルにインストール済みの GoLand 上で起動
-
-```bash
+# ローカルの GoLand 上で直接動作確認（macOS 例）
 ./gradlew runIde -PlocalIdePath="/Applications/GoLand.app"
 ```
 
-### 3. GoLand をダウンロード対象に指定してビルド・起動
-
-```bash
-./gradlew runIde -PplatformType=GO -PplatformVersion=2025.2.4
-```
-
-### 4. テスト実行 & プラグインパッケージ（ZIP）生成
-
-```bash
-./gradlew test
-./gradlew buildPlugin
-```
-
-生成された `build/distributions/aoj-jetbrains-plugin-*.zip` は、任意の JetBrains IDE の **Settings → Plugins → ⚙️ → Install Plugin from Disk...** からインストールできます。
+> macOS で Homebrew の `openjdk@21` を使う場合は、`JAVA_HOME=/opt/homebrew/opt/openjdk@21/libexec/openjdk.jdk/Contents/Home ./gradlew ...` のように指定してください。
 
 ## ドキュメント
 
-- [アーキテクチャ設計・AOJ API 整理・開発ロードマップ](docs/architecture.md)
+- [アーキテクチャ設計・AOJ API 整理・規約準拠方針](docs/architecture.md)

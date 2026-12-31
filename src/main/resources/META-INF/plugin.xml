@@ -1,11 +1,17 @@
 <idea-plugin>
     <id>com.github.kgwnbhr.aoj</id>
-    <name>AOJ for JetBrains</name>
-    <vendor>kgwnbhr</vendor>
+    <name>AOJ Companion</name>
+    <vendor url="https://github.com/kgwnbhr/aoj-jetbrains-plugin">kgwnbhr</vendor>
 
     <description><![CDATA[
-        Aizu Online Judge (AOJ) integration plugin for JetBrains IDEs (GoLand, IntelliJ IDEA, CLion, RustRover, PyCharm, etc.).<br/>
-        Browse courses and contest problems, inspect problem statements, run sample test cases locally, and submit solutions directly from your IDE.
+        Unofficial Aizu Online Judge (AOJ) client for JetBrains IDEs (GoLand, IntelliJ IDEA, CLion, RustRover, PyCharm, etc.).<br/>
+        <ul>
+            <li>Browse AOJ Courses, Challenges, Volumes, Problem Search, and Arenas (contests) with solved status tracking.</li>
+            <li>Read Japanese and English problem statements directly in your IDE.</li>
+            <li>Generate Go (and C++, Python, Rust, Java) solution templates and run sample/custom test cases locally with built-in Diff view.</li>
+            <li>Submit solutions via HTTPS session authentication (stored securely in IDE PasswordSafe) and monitor judge verdicts in real time.</li>
+        </ul>
+        <p><em>Disclaimer: This is an unofficial, free, non-commercial learning tool and is not affiliated with the University of Aizu or Aizu Online Judge.</em></p>
     ]]></description>
 
     <!-- Core platform dependency only so the plugin works across all JetBrains IDEs -->
@@ -17,6 +23,29 @@
         <toolWindow
             id="AOJ"
             anchor="right"
+            icon="/icons/aoj_toolwindow.svg"
             factoryClass="com.github.kgwnbhr.aoj.ui.AojToolWindowFactory"/>
+
+        <applicationConfigurable
+            parentId="tools"
+            instance="com.github.kgwnbhr.aoj.settings.AojSettingsConfigurable"
+            id="com.github.kgwnbhr.aoj.settings"
+            displayName="AOJ Companion"/>
     </extensions>
+
+    <actions>
+        <group id="com.github.kgwnbhr.aoj.Actions" text="AOJ Companion" popup="true">
+            <add-to-group group-id="ToolsMenu" anchor="last"/>
+            <action
+                id="com.github.kgwnbhr.aoj.RunSamples"
+                class="com.github.kgwnbhr.aoj.actions.RunAojSamplesAction"
+                text="Run AOJ Samples"
+                description="Compile and run local sample test cases for the active AOJ solution"/>
+            <action
+                id="com.github.kgwnbhr.aoj.SubmitSolution"
+                class="com.github.kgwnbhr.aoj.actions.SubmitToAojAction"
+                text="Submit to AOJ"
+                description="Submit the active solution file to Aizu Online Judge"/>
+        </group>
+    </actions>
 </idea-plugin>

@@ -1,0 +1,285 @@
+package com.github.kgwnbhr.aoj.api
+
+import com.sun.net.httpserver.HttpServer
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import java.net.InetSocketAddress
+import java.nio.charset.StandardCharsets
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
+
+class AojApiClientTest {
+    private lateinit var server: HttpServer
+    private lateinit var client: AojApiClient
+    private val coursesHits = AtomicInteger(0)
+    private val flakyHits = AtomicInteger(0)
+    private val submitHits = AtomicInteger(0)
+    private val recentPollHits = AtomicInteger(0)
+    private var lastAuthCookie: String? = null
+
+    @Before
+    fun setUp() {
+        server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.executor = Executors.newFixedThreadPool(4)
+
+        server.createContext("/resources/divisions/courses") { ex ->
+            coursesHits.incrementAndGet()
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "courses": [
+                    {"courseId": "ALDS1", "serial": 2, "nameEn": "Algorithms", "nameJa": "アルゴリズム", "problemCount": 58},
+                    {"courseId": "ITP1", "serial": 1, "nameEn": "Intro", "nameJa": "入門", "problemCount": 44}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+
+        server.createContext("/api/problems/courses/ITP1") { ex ->
+            lastAuthCookie = ex.requestHeaders.getFirst("Cookie")
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "progress": 50.0,
+                  "numberOfProblems": 2,
+                  "numberOfSolved": 1,
+                  "problems": [
+                    {"id": "ITP1_1_A", "name": "Hello World", "problemTimeLimit": 1, "problemMemoryLimit": 131072, "isSolved": true},
+                    {"id": "ITP1_1_B", "name": "X Cubic", "problemTimeLimit": 1, "problemMemoryLimit": 131072, "isSolved": false}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+
+        server.createContext("/api/session") { ex ->
+            when (ex.requestMethod) {
+                "POST" -> {
+                    ex.responseHeaders.add("Set-Cookie", "JSESSIONID=test-session-123; Path=/")
+                    respond(ex, 200, """{"id": "alice", "name": "Alice", "defaultProgrammingLanguage": "Go"}""")
+                }
+                "DELETE" -> respond(ex, 200, "{}")
+                else -> respond(ex, 405, "{}")
+            }
+        }
+
+        server.createContext("/api/self") { ex ->
+            val cookie = ex.requestHeaders.getFirst("Cookie") ?: ""
+            if (cookie.contains("JSESSIONID=test-session-123")) {
+                respond(ex, 200, """{"id": "alice", "name": "Alice"}""")
+            } else {
+                respond(ex, 400, """[{"id":4001,"code":"INVALID_REFRESH_TOKEN_ERROR","message":"No session"}]""")
+            }
+        }
+
+        server.createContext("/api/resources/descriptions/ja/ITP1_1_B") { ex ->
+            respond(ex, 404, """[{"code":"NOT_FOUND","message":"Not found"}]""")
+        }
+        server.createContext("/resources/descriptions/ja/ITP1_1_B.html") { ex ->
+            respond(ex, 404, "")
+        }
+        server.createContext("/api/resources/descriptions/en/ITP1_1_B") { ex ->
+            respond(
+                ex,
+                200,
+                """{"language":"en","html":"<h1>X Cubic</h1><h2>Sample Input 1</h2><pre>2\n</pre><h2>Sample Output 1</h2><pre>8\n</pre>"}""",
+            )
+        }
+
+        server.createContext("/data/testcases/samples/ITP1_1_B") { ex ->
+            respond(ex, 200, """[{"problemId":"ITP1_1_B","serial":1,"in":"2\n","out":"8\n"}]""")
+        }
+        server.createContext("/data/testcases/samples/LEGACY_1") { ex ->
+            respond(ex, 200, "[]")
+        }
+
+        server.createContext("/api/problems/ids/FLAKY") { ex ->
+            val hit = flakyHits.incrementAndGet()
+            if (hit == 1) {
+                respond(ex, 503, """{"code":"UNAVAILABLE","message":"Busy"}""")
+            } else {
+                respond(ex, 200, """{"problems":[{"id":"FLAKY","name":"Recovered"}]}""")
+            }
+        }
+
+        server.createContext("/api/submissions") { ex ->
+            val count = submitHits.incrementAndGet()
+            val body = ex.requestBody.readBytes().toString(StandardCharsets.UTF_8)
+            if (body.contains("FAIL_500")) {
+                respond(ex, 500, """{"code":"SERVER_ERROR","message":"Internal error"}""")
+            } else {
+                respond(ex, 200, """{"token":"tok-$count"}""")
+            }
+        }
+
+        server.createContext("/api/submission_records/recent") { ex ->
+            val poll = recentPollHits.incrementAndGet()
+            val status = if (poll == 1) 5 else 4 // First WJ, second AC
+            respond(
+                ex,
+                200,
+                """
+                [
+                  {
+                    "judgeId": 99001,
+                    "userId": "alice",
+                    "problemId": "ITP1_1_B",
+                    "submissionDate": 1798709436178,
+                    "language": "Go",
+                    "status": $status,
+                    "cpuTime": 1,
+                    "memory": 3200,
+                    "accuracy": "2/2",
+                    "token": "tok-1"
+                  }
+                ]
+                """.trimIndent(),
+            )
+        }
+
+        server.createContext("/api/verdicts/99001") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "judgeId": 99001,
+                  "compileError": "",
+                  "runtimeError": "",
+                  "caseVerdicts": [
+                    {"serial": 1, "status": "AC", "label": "# 1", "cpuTime": 0, "memory": 3100},
+                    {"serial": 2, "status": "AC", "label": "# 2", "cpuTime": 1, "memory": 3200}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+
+        server.start()
+        val base = "http://127.0.0.1:${server.address.port}"
+        client = AojApiClient(
+            apiBaseUrl = "$base/api",
+            resourceBaseUrl = "$base/resources",
+            dataBaseUrl = "$base/data",
+            maxConcurrency = 2,
+            minRequestIntervalMs = 0L,
+            maxGetRetries = 2,
+            retryBaseDelayMs = 0L,
+            cacheTtlMs = 60_000L,
+            sleepFn = {},
+        )
+    }
+
+    @After
+    fun tearDown() {
+        server.stop(0)
+    }
+
+    @Test
+    fun coursesAreSortedBySerialAndCached() {
+        val first = client.getCourses()
+        val second = client.getCourses()
+
+        assertEquals(listOf("ITP1", "ALDS1"), first.map { it.courseId })
+        assertEquals(first, second)
+        assertEquals(1, coursesHits.get())
+
+        client.getCourses(forceRefresh = true)
+        assertEquals(2, coursesHits.get())
+    }
+
+    @Test
+    fun loginPersistsSessionCookieAndLogoutClearsIt() {
+        assertNull(client.getSelf())
+
+        val user = client.login("alice", "secret")
+        assertEquals("alice", user.id)
+        assertEquals("alice", client.getSelf()?.id)
+
+        client.getCourseProblems("ITP1")
+        assertTrue(lastAuthCookie?.contains("JSESSIONID=test-session-123") == true)
+
+        client.logout()
+        assertNull(client.currentUser)
+        assertNull(client.getSelf())
+    }
+
+    @Test
+    fun descriptionFallsBackToEnglishWhenJapaneseMissing() {
+        val desc = client.getProblemDescription("ITP1_1_B", AojDisplayLanguage.JAPANESE)
+        assertEquals("en", desc.language)
+        assertTrue(desc.html.contains("X Cubic"))
+    }
+
+    @Test
+    fun samplesUseApiFirstAndFallbackToHtmlWhenEmpty() {
+        val apiSamples = client.getSampleTestCases("ITP1_1_B")
+        assertEquals(1, apiSamples.size)
+        assertEquals("2\n", apiSamples[0].input)
+
+        val fallbackSamples = client.getSampleTestCases(
+            problemId = "LEGACY_1",
+            fallbackHtml = "<h2>Sample Input 1</h2><pre>10 20</pre><h2>Sample Output 1</h2><pre>30</pre>",
+        )
+        assertEquals(1, fallbackSamples.size)
+        assertEquals("10 20\n", fallbackSamples[0].input)
+        assertEquals("30\n", fallbackSamples[0].output)
+    }
+
+    @Test
+    fun retriesTransient5xxOnGetButNeverRetriesPostSubmission() {
+        val recovered = client.searchProblemsById("FLAKY")
+        assertEquals(1, recovered.size)
+        assertEquals("Recovered", recovered[0].name)
+        assertEquals(2, flakyHits.get())
+
+        var threw = false
+        try {
+            client.submitSolution("FAIL_500", "Go", "package main")
+        } catch (e: AojApiException) {
+            threw = true
+            assertEquals(500, e.statusCode)
+        }
+        assertTrue(threw)
+        assertEquals(1, submitHits.get())
+    }
+
+    @Test
+    fun submitAndPollTracksPendingUntilAcceptedAndLoadsVerdict() {
+        val submit = client.submitSolution("ITP1_1_B", "Go", "package main")
+        assertEquals("tok-1", submit.token)
+
+        val seenStatuses = mutableListOf<AojJudgeStatus>()
+        val result = client.pollSubmissionResult(
+            token = submit.token,
+            userId = "alice",
+            problemId = "ITP1_1_B",
+            maxAttempts = 5,
+            pollIntervalsMs = listOf(0L),
+        ) { seenStatuses.add(it.judgeStatus) }
+
+        assertFalse(result.timedOut)
+        assertEquals(listOf(AojJudgeStatus.WAITING_JUDGE, AojJudgeStatus.ACCEPTED), seenStatuses)
+        assertEquals(99001L, result.record?.judgeId)
+        assertNotNull(result.verdict)
+        assertEquals(2, result.verdict?.caseVerdicts?.size)
+    }
+
+    private fun respond(exchange: com.sun.net.httpserver.HttpExchange, code: Int, body: String) {
+        val bytes = body.toByteArray(StandardCharsets.UTF_8)
+        exchange.responseHeaders.add("Content-Type", "application/json;charset=UTF-8")
+        exchange.sendResponseHeaders(code, bytes.size.toLong())
+        exchange.responseBody.use { it.write(bytes) }
+    }
+}
