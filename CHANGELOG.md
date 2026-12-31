@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.1.0-beta.7] - 2026-12-31
+
+### Added
+- **Per-language `[AC]` tracking**: By default, `[AC]` badges, progress counts (e.g. `Go AC`), and `Unsolved / Solved` filters now reflect only solutions accepted in the currently configured default programming language via the AOJ Analytic API (`GET /solution_records/users/{userId}/languages/{language}`).
+- Added a setting (`Settings → Tools → AOJ Companion`) to toggle between current-language-only AC tracking (default) and all-languages AC tracking, with instant UI refresh when changing the language or setting.
+- Newly accepted submissions immediately update per-language `[AC]` status locally without waiting for Analytic API propagation.
+
 ## [0.1.0-beta.6] - 2026-12-31
 
 ### Added

@@ -163,6 +163,10 @@ class SubmissionPanel(
         refreshHistory()
     }
 
+    fun syncDefaultLanguage() {
+        languageCombo.selectedItem = AojSettingsState.getInstance().defaultLanguageProfile()
+    }
+
     fun refreshHistory() {
         val user = AojAuthService.getInstance().currentUser
         val prob = currentProblem

@@ -166,12 +166,31 @@ class AojApiClientTest {
             )
         }
 
+        server.createContext("/analytic/solution_records/users/alice/languages/Go") { ex ->
+            respond(
+                ex,
+                200,
+                """{"key":{"userId":"alice","language":"Go"},"solutionRecords":[{"userId":"alice","problemId":"ITP1_1_A","language":"Go"}]}""",
+            )
+        }
+        server.createContext("/analytic/solution_records/users/alice/languages/JAVA") { ex ->
+            respond(
+                ex,
+                200,
+                """{"key":{"userId":"alice","language":"JAVA"},"solutionRecords":[{"userId":"alice","problemId":"ITP1_1_A","language":"JAVA"},{"userId":"alice","problemId":"ITP1_1_B","language":"JAVA"}]}""",
+            )
+        }
+        server.createContext("/analytic/solution_records/users/alice/languages/Rust") { ex ->
+            respond(ex, 404, """{"error":"Not Found"}""")
+        }
+
         server.start()
         val base = "http://127.0.0.1:${server.address.port}"
         client = AojApiClient(
             apiBaseUrl = "$base/api",
             resourceBaseUrl = "$base/resources",
             dataBaseUrl = "$base/data",
+            analyticBaseUrl = "$base/analytic",
             maxConcurrency = 2,
             minRequestIntervalMs = 0L,
             maxGetRetries = 2,
@@ -275,6 +294,16 @@ class AojApiClientTest {
         assertEquals(99001L, result.record?.judgeId)
         assertNotNull(result.verdict)
         assertEquals(2, result.verdict?.caseVerdicts?.size)
+        // Newly accepted Go submission should be immediately reflected in per-language solved IDs
+        val goSolvedAfterAc = client.getSolvedProblemIdsForLanguage("alice", "Go")
+        assertTrue("ITP1_1_B" in goSolvedAfterAc)
+    }
+
+    @Test
+    fun fetchesPerLanguageSolvedProblemIdsSeparately() {
+        assertEquals(setOf("ITP1_1_A"), client.getSolvedProblemIdsForLanguage("alice", "Go"))
+        assertEquals(setOf("ITP1_1_A", "ITP1_1_B"), client.getSolvedProblemIdsForLanguage("alice", "JAVA"))
+        assertEquals(emptySet<String>(), client.getSolvedProblemIdsForLanguage("alice", "Rust"))
     }
 
     private fun respond(exchange: com.sun.net.httpserver.HttpExchange, code: Int, body: String) {

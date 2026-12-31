@@ -236,6 +236,19 @@ data class AojSubmissionResponse(
     val token: String = "",
 )
 
+data class AojSolutionRecord(
+    val userId: String = "",
+    val problemId: String = "",
+    val submissionDate: Long = 0L,
+    val language: String = "",
+    val codeSize: Int = 0,
+    val cpuTime: Int = 0,
+)
+
+data class AojSolutionRecordsResponse(
+    val solutionRecords: List<AojSolutionRecord> = emptyList(),
+)
+
 data class AojSubmissionRecord(
     val judgeId: Long = 0L,
     val judgeType: Int = 0,

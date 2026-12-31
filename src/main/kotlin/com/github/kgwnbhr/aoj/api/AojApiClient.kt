@@ -28,6 +28,7 @@ class AojApiClient(
     private val apiBaseUrl: String = DEFAULT_API_BASE_URL,
     private val resourceBaseUrl: String = DEFAULT_RESOURCE_BASE_URL,
     private val dataBaseUrl: String = DEFAULT_DATA_BASE_URL,
+    private val analyticBaseUrl: String = DEFAULT_ANALYTIC_BASE_URL,
     maxConcurrency: Int = DEFAULT_MAX_CONCURRENCY,
     private val minRequestIntervalMs: Long = DEFAULT_MIN_REQUEST_INTERVAL_MS,
     private val maxGetRetries: Int = DEFAULT_MAX_GET_RETRIES,
@@ -52,6 +53,7 @@ class AojApiClient(
 
     private data class CacheEntry(val value: Any, val expiresAtMs: Long)
     private val cache = ConcurrentHashMap<String, CacheEntry>()
+    private val localAcceptedByUserAndLang = ConcurrentHashMap<String, MutableSet<String>>()
 
     @Volatile
     var currentUser: AojUser? = null
@@ -63,6 +65,7 @@ class AojApiClient(
 
     override fun close() {
         cache.clear()
+        localAcceptedByUserAndLang.clear()
         cookieManager.cookieStore.removeAll()
         currentUser = null
         runCatching { httpClient.close() }
@@ -73,7 +76,53 @@ class AojApiClient(
             key.startsWith("course_problems:") ||
                 key.startsWith("challenge_contests:") ||
                 key.startsWith("challenges") ||
-                key.startsWith("arenas")
+                key.startsWith("arenas") ||
+                key.startsWith("solved_lang:")
+        }
+    }
+
+    fun recordLocalAccepted(userId: String, problemId: String, aojLanguage: String) {
+        if (userId.isBlank() || problemId.isBlank() || aojLanguage.isBlank()) return
+        val key = "${userId.lowercase()}|${normalizeLanguageFamily(aojLanguage)}"
+        val set = localAcceptedByUserAndLang.computeIfAbsent(key) { ConcurrentHashMap.newKeySet() }
+        set.add(problemId)
+    }
+
+    /**
+     * Fetches the set of problem IDs solved by [userId] specifically in [aojLanguage]
+     * via the AOJ Analytic API, merged with any locally observed AC submissions in this session.
+     */
+    fun getSolvedProblemIdsForLanguage(
+        userId: String,
+        aojLanguage: String,
+        forceRefresh: Boolean = false,
+    ): Set<String> {
+        if (userId.isBlank() || aojLanguage.isBlank()) return emptySet()
+        val cacheKey = "solved_lang:$userId:$aojLanguage"
+        val remote = cached(cacheKey, forceRefresh) {
+            try {
+                val raw = sendRequest(
+                    "GET",
+                    "$analyticBaseUrl/solution_records/users/${encodePath(userId)}/languages/${encodePath(aojLanguage)}",
+                    retryable = true,
+                )
+                val parsed = gson.fromJson(raw, AojSolutionRecordsResponse::class.java)
+                parsed?.solutionRecords?.mapNotNull { it.problemId.takeIf(String::isNotBlank) }?.toSet() ?: emptySet()
+            } catch (e: AojApiException) {
+                if (e.statusCode == 404) emptySet() else throw e
+            }
+        }
+        val localKey = "${userId.lowercase()}|${normalizeLanguageFamily(aojLanguage)}"
+        val local = localAcceptedByUserAndLang[localKey].orEmpty()
+        return if (local.isEmpty()) remote else remote + local
+    }
+
+    private fun normalizeLanguageFamily(aojLanguage: String): String {
+        val lower = aojLanguage.trim().lowercase()
+        return when {
+            lower.startsWith("c++") -> "c++"
+            lower.startsWith("python") -> "python"
+            else -> lower
         }
     }
 
@@ -464,6 +513,11 @@ class AojApiClient(
                         null
                     }
                     if (matched.judgeStatus == AojJudgeStatus.ACCEPTED) {
+                        val acUser = userId ?: matched.userId
+                        val acProblem = matched.problemId.ifBlank { problemId }
+                        if (acUser.isNotBlank() && acProblem.isNotBlank() && matched.language.isNotBlank()) {
+                            recordLocalAccepted(acUser, acProblem, matched.language)
+                        }
                         invalidateProblemCache()
                     }
                     return AojPollResult(record = matched, verdict = verdict, timedOut = false)
@@ -615,6 +669,7 @@ class AojApiClient(
         const val DEFAULT_API_BASE_URL = "https://onlinejudge.u-aizu.ac.jp/api"
         const val DEFAULT_RESOURCE_BASE_URL = "https://onlinejudge.u-aizu.ac.jp/resources"
         const val DEFAULT_DATA_BASE_URL = "https://judgedat.u-aizu.ac.jp"
+        const val DEFAULT_ANALYTIC_BASE_URL = "https://analytic.u-aizu.ac.jp"
         const val USER_AGENT = "AOJ-Companion-JetBrains/0.1.0"
         const val DEFAULT_MAX_CONCURRENCY = 2
         const val DEFAULT_MIN_REQUEST_INTERVAL_MS = 150L

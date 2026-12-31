@@ -33,6 +33,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
     private lateinit var ignoreWhitespaceCheck: JBCheckBox
     private lateinit var floatToleranceField: JBTextField
     private lateinit var confirmSubmitCheck: JBCheckBox
+    private lateinit var acCurrentLangOnlyCheck: JBCheckBox
     private lateinit var templateArea: JBTextArea
 
     private lateinit var displayLangLabel: JBLabel
@@ -62,6 +63,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         ignoreWhitespaceCheck = JBCheckBox()
         floatToleranceField = JBTextField()
         confirmSubmitCheck = JBCheckBox()
+        acCurrentLangOnlyCheck = JBCheckBox()
 
         displayLangLabel = JBLabel()
         defaultLangLabel = JBLabel()
@@ -111,6 +113,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
             .addComponent(ignoreWhitespaceCheck)
             .addLabeledComponent(floatToleranceLabel, floatToleranceField)
             .addComponent(confirmSubmitCheck)
+            .addComponent(acCurrentLangOnlyCheck)
             .addSeparator()
             .addLabeledComponent(templateLabel, templatePanel, true)
             .addComponentFillVertically(JPanel(), 0)
@@ -138,6 +141,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         floatToleranceLabel.text = AojBundle.t(lang, "settings.label.floatTolerance")
         floatToleranceField.emptyText.text = AojBundle.t(lang, "settings.hint.floatTolerance")
         confirmSubmitCheck.text = AojBundle.t(lang, "settings.check.confirmSubmit")
+        acCurrentLangOnlyCheck.text = AojBundle.t(lang, "settings.check.acCurrentLangOnly")
         templateLabel.text = AojBundle.t(lang, "settings.label.template")
         templateHintLabel.text = AojBundle.t(lang, "settings.hint.template")
         resetTemplateBtn.text = AojBundle.t(lang, "settings.btn.loadDefaultTemplate")
@@ -158,6 +162,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
             s.ignoreTrailingWhitespace != ignoreWhitespaceCheck.isSelected ||
             s.floatTolerance != floatToleranceField.text.trim() ||
             s.confirmBeforeSubmit != confirmSubmitCheck.isSelected ||
+            s.trackAcByCurrentLanguageOnly != acCurrentLangOnlyCheck.isSelected ||
             s.customTemplate != templateArea.text
     }
 
@@ -166,6 +171,8 @@ class AojSettingsConfigurable : SearchableConfigurable {
         val selectedLang = languageCombo.selectedItem as? LanguageProfile ?: LanguageProfiles.GO
         val selectedDisplay = displayLangCombo.selectedItem as? AojDisplayLanguage ?: AojDisplayLanguage.JAPANESE
         val langChanged = s.displayLanguageCode != selectedDisplay.code
+        val acSettingChanged = s.defaultLanguageId != selectedLang.id ||
+            s.trackAcByCurrentLanguageOnly != acCurrentLangOnlyCheck.isSelected
         s.defaultLanguageId = selectedLang.id
         s.workspaceDir = workspaceDirField.text.trim().ifBlank { "aoj" }
         s.organizeByCategory = organizeByCategoryCheck.isSelected
@@ -176,9 +183,13 @@ class AojSettingsConfigurable : SearchableConfigurable {
         s.ignoreTrailingWhitespace = ignoreWhitespaceCheck.isSelected
         s.floatTolerance = floatToleranceField.text.trim()
         s.confirmBeforeSubmit = confirmSubmitCheck.isSelected
+        s.trackAcByCurrentLanguageOnly = acCurrentLangOnlyCheck.isSelected
         s.customTemplate = templateArea.text
         if (langChanged) {
             s.setDisplayLanguageAndNotify(selectedDisplay)
+        }
+        if (acSettingChanged) {
+            s.notifySettingsChanged()
         }
     }
 
@@ -196,6 +207,7 @@ class AojSettingsConfigurable : SearchableConfigurable {
         ignoreWhitespaceCheck.isSelected = s.ignoreTrailingWhitespace
         floatToleranceField.text = s.floatTolerance
         confirmSubmitCheck.isSelected = s.confirmBeforeSubmit
+        acCurrentLangOnlyCheck.isSelected = s.trackAcByCurrentLanguageOnly
         templateArea.text = s.customTemplate
         applyLocaleTexts(lang)
     }

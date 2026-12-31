@@ -32,11 +32,15 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
     var ignoreTrailingWhitespace: Boolean = true
     var floatTolerance: String = ""
     var confirmBeforeSubmit: Boolean = true
+    var trackAcByCurrentLanguageOnly: Boolean = true
     var savedUsername: String = ""
     var extraPathEntries: String = ""
 
     @Transient
     private val displayLanguageListeners = CopyOnWriteArrayList<(AojDisplayLanguage) -> Unit>()
+
+    @Transient
+    private val settingsChangedListeners = CopyOnWriteArrayList<() -> Unit>()
 
     fun addDisplayLanguageListener(listener: (AojDisplayLanguage) -> Unit) {
         displayLanguageListeners.add(listener)
@@ -51,6 +55,18 @@ class AojSettingsState : PersistentStateComponent<AojSettingsState> {
             displayLanguageCode = language.code
         }
         displayLanguageListeners.forEach { it(language) }
+    }
+
+    fun addSettingsChangedListener(listener: () -> Unit) {
+        settingsChangedListeners.add(listener)
+    }
+
+    fun removeSettingsChangedListener(listener: () -> Unit) {
+        settingsChangedListeners.remove(listener)
+    }
+
+    fun notifySettingsChanged() {
+        settingsChangedListeners.forEach { it() }
     }
 
     override fun getState(): AojSettingsState = this

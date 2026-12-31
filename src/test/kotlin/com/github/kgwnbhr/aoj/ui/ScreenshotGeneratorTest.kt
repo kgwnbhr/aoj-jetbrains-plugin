@@ -349,6 +349,22 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
             )
         }
 
+        srv.createContext("/analytic/solution_records/users/demo_user/languages/Go") { ex ->
+            respond(
+                ex,
+                200,
+                """
+                {
+                  "key": {"userId":"demo_user","language":"Go"},
+                  "solutionRecords": [
+                    {"userId":"demo_user","problemId":"ITP1_1_A","language":"Go"},
+                    {"userId":"demo_user","problemId":"ITP1_1_C","language":"Go"}
+                  ]
+                }
+                """.trimIndent(),
+            )
+        }
+
         srv.start()
         server = srv
         val base = "http://127.0.0.1:${srv.address.port}"
@@ -356,6 +372,7 @@ class ScreenshotGeneratorTest : BasePlatformTestCase() {
             apiBaseUrl = "$base/api",
             resourceBaseUrl = "$base/resources",
             dataBaseUrl = "$base/data",
+            analyticBaseUrl = "$base/analytic",
             minRequestIntervalMs = 0L,
             retryBaseDelayMs = 0L,
             sleepFn = {},

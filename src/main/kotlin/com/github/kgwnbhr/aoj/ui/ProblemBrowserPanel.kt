@@ -10,6 +10,7 @@ import com.github.kgwnbhr.aoj.api.AojCourseTopic
 import com.github.kgwnbhr.aoj.api.AojDisplayLanguage
 import com.github.kgwnbhr.aoj.api.AojProblemRef
 import com.github.kgwnbhr.aoj.api.AojProblemSummary
+import com.github.kgwnbhr.aoj.auth.AojAuthService
 import com.github.kgwnbhr.aoj.settings.AojSettingsState
 import com.intellij.openapi.application.ApplicationManager
 import com.intellij.openapi.ui.ComboBox
@@ -224,6 +225,7 @@ class ProblemBrowserPanel(
             loadCurrentMode(forceRefresh = false)
         }
         refreshButton.addActionListener {
+            api.invalidateProblemCache()
             courseProblemCache.clear()
             loadCurrentMode(forceRefresh = true)
         }
@@ -279,9 +281,24 @@ class ProblemBrowserPanel(
     }
 
     fun refreshAfterAuthOrAc() {
+        api.invalidateProblemCache()
         courseProblemCache.clear()
         loadCurrentMode(forceRefresh = true)
     }
+
+    private fun fetchLanguageSolvedIds(forceRefresh: Boolean = false): Pair<String?, Set<String>?> {
+        val settings = AojSettingsState.getInstance()
+        if (!settings.trackAcByCurrentLanguageOnly) return null to null
+        val langName = settings.defaultLanguageProfile().aojLanguageName
+        val user = AojAuthService.getInstance().currentUser ?: return langName to emptySet()
+        val solved = runCatching {
+            api.getSolvedProblemIdsForLanguage(user.id, langName, forceRefresh)
+        }.getOrDefault(emptySet())
+        return langName to solved
+    }
+
+    private fun isSolvedForDisplay(problemId: String, apiIsSolved: Boolean, langSolvedIds: Set<String>?): Boolean =
+        if (langSolvedIds != null) problemId in langSolvedIds else apiIsSolved
 
     private fun updateSecondaryBar() {
         secondaryBar.removeAll()
@@ -410,19 +427,25 @@ class ProblemBrowserPanel(
         setTreeMessage(AojBundle.t(displayLanguage, "browser.status.loadingArenaDirect", arenaId))
         statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingArenaDirect", arenaId)
         runAsync(
-            work = { api.getArenaProblems(arenaId, forceRefresh = true) },
-            onSuccess = { problems ->
+            work = {
+                val problems = api.getArenaProblems(arenaId, forceRefresh = true)
+                val (_, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                problems to langSolvedIds
+            },
+            onSuccess = { (problems, langSolvedIds) ->
                 rootNode.removeAllChildren()
                 val arenaNode = DefaultMutableTreeNode(
                     NodeData.ArenaNode(AojArena(id = arenaId, title = arenaId, validState = "Direct"), loaded = true),
                 )
                 for (p in problems.sortedBy { it.serial }) {
+                    val isSolved = p.problemId.isNotBlank() && isSolvedForDisplay(p.problemId, false, langSolvedIds)
                     val ref = AojProblemRef(
                         problemId = p.problemId,
                         title = p.name,
                         categoryGroup = "arena/$arenaId",
                         timeLimitSec = p.problemTimeLimit,
                         memoryLimitKb = p.problemMemoryLimit,
+                        isSolved = isSolved,
                         arenaId = arenaId,
                         arenaProblemId = p.id,
                     )
@@ -445,7 +468,11 @@ class ProblemBrowserPanel(
             work = {
                 val byId = runCatching { api.searchProblemsById(query) }.getOrDefault(emptyList())
                 val byTitle = runCatching { api.searchProblemsByTitle(query) }.getOrDefault(emptyList())
-                (byId + byTitle).distinctBy { it.id }
+                val (_, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                val merged = (byId + byTitle).distinctBy { it.id }.map { p ->
+                    p.copy(isSolved = isSolvedForDisplay(p.id, p.isSolved, langSolvedIds))
+                }
+                merged
             },
             onSuccess = { results ->
                 val filtered = applyStatusFilter(results)
@@ -480,9 +507,17 @@ class ProblemBrowserPanel(
         setTreeMessage(AojBundle.t(displayLanguage, "browser.status.loadingVolume", vol))
         statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadingVolume", vol)
         runAsync(
-            work = { api.getVolumeProblems(vol) },
-            onSuccess = { resp ->
-                val filtered = applyStatusFilter(resp.problems)
+            work = {
+                val resp = api.getVolumeProblems(vol)
+                val (_, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                val adjusted = resp.problems.map { p ->
+                    p.copy(isSolved = isSolvedForDisplay(p.id, p.isSolved, langSolvedIds))
+                }
+                val solvedCount = if (langSolvedIds != null) adjusted.count { it.isSolved } else resp.numberOfSolved
+                Triple(adjusted, solvedCount, resp.numberOfProblems)
+            },
+            onSuccess = { (problems, solvedCount, totalCount) ->
+                val filtered = applyStatusFilter(problems)
                 rootNode.removeAllChildren()
                 for (p in filtered) {
                     val ref = AojProblemRef(
@@ -500,8 +535,8 @@ class ProblemBrowserPanel(
                     displayLanguage,
                     "browser.status.loadedVolume",
                     vol,
-                    resp.numberOfSolved,
-                    resp.numberOfProblems,
+                    solvedCount,
+                    totalCount,
                     filtered.size,
                 )
             },
@@ -518,11 +553,15 @@ class ProblemBrowserPanel(
                     work = {
                         val topics = api.getCourseTopics(courseId)
                         val meta = runCatching { api.getCourseProblems(courseId) }.getOrNull()
-                        topics to meta
+                        val (acLang, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                        Triple(topics, meta, acLang to langSolvedIds)
                     },
-                    onSuccess = { (topics, meta) ->
+                    onSuccess = { (topics, meta, langAcPair) ->
+                        val (acLang, langSolvedIds) = langAcPair
                         if (meta != null) {
-                            courseProblemCache[courseId] = meta.problems.associateBy { it.id }
+                            courseProblemCache[courseId] = meta.problems.associate { p ->
+                                p.id to p.copy(isSolved = isSolvedForDisplay(p.id, p.isSolved, langSolvedIds))
+                            }
                         }
                         node.removeAllChildren()
                         for (topic in topics) {
@@ -531,7 +570,14 @@ class ProblemBrowserPanel(
                             node.add(topicNode)
                         }
                         treeModel.nodeStructureChanged(node)
-                        val solvedInfo = meta?.let { " (${it.numberOfSolved}/${it.numberOfProblems} AC)" }.orEmpty()
+                        val solvedInfo = meta?.let { m ->
+                            if (langSolvedIds != null && acLang != null) {
+                                val langSolvedCount = m.problems.count { it.id in langSolvedIds }
+                                " ($langSolvedCount/${m.numberOfProblems} $acLang AC)"
+                            } else {
+                                " (${m.numberOfSolved}/${m.numberOfProblems} AC)"
+                            }
+                        }.orEmpty()
                         statusLabel.text = AojBundle.t(displayLanguage, "browser.status.loadedTopics", topics.size, courseId, solvedInfo)
                     },
                     onError = {
@@ -545,14 +591,18 @@ class ProblemBrowserPanel(
                 if (data.loaded) return
                 data.loaded = true
                 runAsync(
-                    work = { api.getTopicProblems(data.courseId, data.topic.topicId) },
-                    onSuccess = { problems ->
+                    work = {
+                        val problems = api.getTopicProblems(data.courseId, data.topic.topicId)
+                        val (_, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                        problems to langSolvedIds
+                    },
+                    onSuccess = { (problems, langSolvedIds) ->
                         val metaMap = courseProblemCache[data.courseId].orEmpty()
                         node.removeAllChildren()
                         var added = 0
                         for (tp in problems) {
                             val meta = metaMap[tp.problemId]
-                            val isSolved = meta?.isSolved ?: false
+                            val isSolved = isSolvedForDisplay(tp.problemId, meta?.isSolved ?: false, langSolvedIds)
                             if (!matchesStatusFilter(isSolved)) continue
                             val ref = AojProblemRef(
                                 problemId = tp.problemId,
@@ -581,16 +631,24 @@ class ProblemBrowserPanel(
                 if (data.loaded) return
                 data.loaded = true
                 runAsync(
-                    work = { api.getChallengeContests(data.largeClId, data.middleCl.id) },
-                    onSuccess = { contests ->
+                    work = {
+                        val contests = api.getChallengeContests(data.largeClId, data.middleCl.id)
+                        val (_, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                        contests to langSolvedIds
+                    },
+                    onSuccess = { (contests, langSolvedIds) ->
                         node.removeAllChildren()
                         for (contest in contests) {
                             for (day in contest.days) {
-                                val matching = applyStatusFilter(day.problems)
+                                val adjusted = day.problems.map { p ->
+                                    p.copy(isSolved = isSolvedForDisplay(p.id, p.isSolved, langSolvedIds))
+                                }
+                                val matching = applyStatusFilter(adjusted)
                                 if (matching.isEmpty()) continue
                                 val title = day.title.ifBlank { "${contest.abbr} Day ${day.day}" }
+                                val solvedCount = if (langSolvedIds != null) adjusted.count { it.isSolved } else day.numberOfSolved
                                 val groupNode = DefaultMutableTreeNode(
-                                    NodeData.ContestGroupNode(title, day.numberOfSolved, day.numberOfProblems),
+                                    NodeData.ContestGroupNode(title, solvedCount, day.numberOfProblems),
                                 )
                                 for (p in matching) {
                                     val ref = AojProblemRef(
@@ -622,19 +680,25 @@ class ProblemBrowserPanel(
                 if (data.loaded) return
                 data.loaded = true
                 runAsync(
-                    work = { api.getArenaProblems(data.arena.id) },
-                    onSuccess = { problems ->
+                    work = {
+                        val problems = api.getArenaProblems(data.arena.id)
+                        val (_, langSolvedIds) = fetchLanguageSolvedIds(forceRefresh = false)
+                        problems to langSolvedIds
+                    },
+                    onSuccess = { (problems, langSolvedIds) ->
                         node.removeAllChildren()
                         if (problems.isEmpty()) {
                             node.add(DefaultMutableTreeNode(NodeData.Message(AojBundle.t(displayLanguage, "browser.msg.noArenaProblems"))))
                         } else {
                             for (p in problems.sortedBy { it.serial }) {
+                                val isSolved = p.problemId.isNotBlank() && isSolvedForDisplay(p.problemId, false, langSolvedIds)
                                 val ref = AojProblemRef(
                                     problemId = p.problemId,
                                     title = p.name,
                                     categoryGroup = "arena_${data.arena.id}",
                                     timeLimitSec = p.problemTimeLimit,
                                     memoryLimitKb = p.problemMemoryLimit,
+                                    isSolved = isSolved,
                                     arenaId = data.arena.id,
                                     arenaProblemId = p.id,
                                 )

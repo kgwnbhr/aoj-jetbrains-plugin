@@ -67,6 +67,13 @@ class AojMainPanel(
         }
     }
 
+    private val settingsListener: () -> Unit = {
+        ApplicationManager.getApplication().invokeLater {
+            submissionPanel.syncDefaultLanguage()
+            browserPanel.refreshAfterAuthOrAc()
+        }
+    }
+
     init {
         Disposer.register(parentDisposable, this)
 
@@ -167,6 +174,7 @@ class AojMainPanel(
 
         AojApiService.getInstance().addAuthListener(authListener)
         AojSettingsState.getInstance().addDisplayLanguageListener(languageListener)
+        AojSettingsState.getInstance().addSettingsChangedListener(settingsListener)
         applyLocale(currentLang)
 
         // Quietly restore saved session if user previously opted to save credentials in PasswordSafe
@@ -272,5 +280,6 @@ class AojMainPanel(
     override fun dispose() {
         AojApiService.getInstance().removeAuthListener(authListener)
         AojSettingsState.getInstance().removeDisplayLanguageListener(languageListener)
+        AojSettingsState.getInstance().removeSettingsChangedListener(settingsListener)
     }
 }
